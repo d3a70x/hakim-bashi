@@ -36,7 +36,7 @@ docker-build:
 	docker build -t hakim-bashi-api .
 
 docker-up:
-	docker compose up --build -d
+	docker compose up --build -d --wait
 
 docker-down:
 	docker compose down

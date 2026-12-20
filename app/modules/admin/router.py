@@ -16,7 +16,7 @@ from app.modules.admin.schemas import (
 from app.modules.auth.dependencies import require_roles
 from app.modules.auth.models import Role, UserRecord
 
-router = APIRouter(prefix="/admin", tags=["administration"])
+router = APIRouter(prefix="/admin")
 Admin = Annotated[UserRecord, Depends(require_roles(Role.SUPER_ADMIN, Role.DOCTOR))]
 SuperAdmin = Annotated[UserRecord, Depends(require_roles(Role.SUPER_ADMIN))]
 
@@ -39,17 +39,17 @@ def settings_response(row: ClinicSettings) -> ClinicSettingsResponse:
     )
 
 
-@router.get("/dashboard", response_model=DashboardResponse)
+@router.get("/dashboard", tags=["Admin Dashboard"], response_model=DashboardResponse)
 async def dashboard(service: AdminServiceDependency, _: Admin) -> DashboardResponse:
     return DashboardResponse.model_validate(await service.dashboard())
 
 
-@router.get("/settings", response_model=ClinicSettingsResponse)
+@router.get("/settings", tags=["Admin Settings"], response_model=ClinicSettingsResponse)
 async def get_settings(service: AdminServiceDependency, _: Admin) -> ClinicSettingsResponse:
     return settings_response(await service.settings_record())
 
 
-@router.patch("/settings", response_model=ClinicSettingsResponse)
+@router.patch("/settings", tags=["Admin Settings"], response_model=ClinicSettingsResponse)
 async def update_settings(
     payload: ClinicSettingsPatch, service: AdminServiceDependency, actor: Admin
 ) -> ClinicSettingsResponse:
@@ -57,7 +57,7 @@ async def update_settings(
     return settings_response(row)
 
 
-@router.post("/staff", response_model=StaffResponse, status_code=201)
+@router.post("/staff", tags=["Admin Staff"], response_model=StaffResponse, status_code=201)
 async def create_staff(
     payload: StaffCreate, service: AdminServiceDependency, actor: SuperAdmin
 ) -> StaffResponse:
@@ -76,7 +76,7 @@ async def create_staff(
     )
 
 
-@router.get("/staff", response_model=list[StaffResponse])
+@router.get("/staff", tags=["Admin Staff"], response_model=list[StaffResponse])
 async def list_staff(service: AdminServiceDependency, _: SuperAdmin) -> list[StaffResponse]:
     rows = await service.staff()
     return [

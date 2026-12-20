@@ -92,12 +92,12 @@ Copy `.env.example` to `.env`, set a database password and a random token secret
 ```bash
 # Edit .env: set AUTH_TOKEN_SECRET, POSTGRES_PASSWORD, and
 # DATABASE_URL=postgres://app:<same-password>@postgres:5432/app
-docker compose -f compose.yml -f compose.db.yml up --build -d --wait
-docker compose -f compose.yml -f compose.db.yml exec app python -m app.cli create-admin --username admin
-docker compose -f compose.yml -f compose.db.yml exec app python -m app.cli seed-demo
+docker compose up --build -d --wait
+docker compose exec app python -m app.cli create-admin --username admin
+docker compose exec app python -m app.cli seed-demo
 ```
 
-The migration service applies reviewed migrations before the API starts. Then open `http://127.0.0.1:8000/docs` when `DOCS_ENABLED=true`. For local development, keep `SMS_MODE=mock`; use the configured webhook provider only with credentials supplied outside source control. Run `python -m app.cli send-reminders` from a scheduler to send due reminders.
+Compose starts PostgreSQL, applies migrations, and then starts the API. Open [Swagger UI](http://127.0.0.1:8000/docs) when `DOCS_ENABLED=true`. The OpenAPI schema is at [`/openapi.json`](http://127.0.0.1:8000/openapi.json). For local development, keep `SMS_MODE=mock`. Supply webhook credentials outside source control. Run `python -m app.cli send-reminders` from a scheduler to send due reminders.
 
 Run the server against an existing PostgreSQL instance with `uv sync --locked --extra db`, `DATABASE_ENABLED=true`, a valid `DATABASE_URL`, and a random `AUTH_TOKEN_SECRET`. Apply migrations with:
 
@@ -108,14 +108,13 @@ uv run --locked --extra db uvicorn app.main:app --reload
 
 See [API documentation](API_DOCUMENTATION.md), [database schema](DATABASE_SCHEMA.md), and [deployment guidance](docs/deployment.md).
 
-## Docker
+## Stop Docker Compose
 
 ```bash
-docker compose up --build -d --wait
 docker compose down
 ```
 
-The PostgreSQL Compose override builds the clinic image and starts PostgreSQL with persistent storage. `compose.yml` alone serves operational probes without the clinic modules.
+The PostgreSQL volume persists across ordinary shutdowns.
 
 ## Quality checks
 

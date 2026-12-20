@@ -32,7 +32,7 @@ from app.modules.clinical.schemas import (
 )
 from app.modules.documents.render import prescription_pdf
 
-router = APIRouter(tags=["clinical"])
+router = APIRouter()
 RecordID = Annotated[int, Path(ge=1)]
 Doctor = Annotated[UserRecord, Depends(require_roles(Role.SUPER_ADMIN, Role.DOCTOR))]
 Manager = Annotated[
@@ -147,7 +147,12 @@ def prescription_response(row: Prescription) -> PrescriptionResponse:
     )
 
 
-@router.post("/examinations", response_model=ExaminationResponse, status_code=201)
+@router.post(
+    "/examinations",
+    tags=["Admin Examinations"],
+    response_model=ExaminationResponse,
+    status_code=201,
+)
 async def create_examination(
     payload: ExaminationWrite, service: ClinicalServiceDependency, actor: Doctor
 ) -> ExaminationResponse:
@@ -155,7 +160,7 @@ async def create_examination(
     return examination_response(row)
 
 
-@router.get("/examinations", response_model=list[ExaminationResponse])
+@router.get("/examinations", tags=["Admin Examinations"], response_model=list[ExaminationResponse])
 async def list_examinations(
     service: ClinicalServiceDependency,
     actor: Doctor,
@@ -164,7 +169,9 @@ async def list_examinations(
     return [examination_response(row) for row in await service.list_examinations(patient_id, actor)]
 
 
-@router.get("/examinations/me", response_model=list[PatientExaminationResponse])
+@router.get(
+    "/examinations/me", tags=["User Examinations"], response_model=list[PatientExaminationResponse]
+)
 async def my_examinations(
     service: ClinicalServiceDependency, actor: CurrentUser
 ) -> list[PatientExaminationResponse]:
@@ -173,14 +180,22 @@ async def my_examinations(
     return [patient_exam_response(row) for row in await service.patient_examinations(actor.id)]
 
 
-@router.get("/examinations/{examination_id}", response_model=ExaminationResponse)
+@router.get(
+    "/examinations/{examination_id}",
+    tags=["Admin Examinations"],
+    response_model=ExaminationResponse,
+)
 async def get_examination(
     examination_id: RecordID, service: ClinicalServiceDependency, actor: Doctor
 ) -> ExaminationResponse:
     return examination_response(await service.examination(examination_id, actor))
 
 
-@router.put("/examinations/{examination_id}", response_model=ExaminationResponse)
+@router.put(
+    "/examinations/{examination_id}",
+    tags=["Admin Examinations"],
+    response_model=ExaminationResponse,
+)
 async def update_examination(
     examination_id: RecordID,
     payload: ExaminationWrite,
@@ -192,14 +207,22 @@ async def update_examination(
     )
 
 
-@router.post("/examinations/{examination_id}/finalize", response_model=ExaminationResponse)
+@router.post(
+    "/examinations/{examination_id}/finalize",
+    tags=["Admin Examinations"],
+    response_model=ExaminationResponse,
+)
 async def finalize_examination(
     examination_id: RecordID, service: ClinicalServiceDependency, actor: Doctor
 ) -> ExaminationResponse:
     return examination_response(await service.finalize_examination(examination_id, actor))
 
 
-@router.post("/examinations/{examination_id}/amend", response_model=ExaminationResponse)
+@router.post(
+    "/examinations/{examination_id}/amend",
+    tags=["Admin Examinations"],
+    response_model=ExaminationResponse,
+)
 async def amend_examination(
     examination_id: RecordID,
     payload: ExaminationAmendmentRequest,
@@ -212,7 +235,11 @@ async def amend_examination(
     )
 
 
-@router.get("/temperament-templates", response_model=list[TemplateResponse])
+@router.get(
+    "/temperament-templates",
+    tags=["Admin Clinical Settings"],
+    response_model=list[TemplateResponse],
+)
 async def temperament_templates(
     service: ClinicalServiceDependency,
     actor: Manager,
@@ -227,7 +254,12 @@ async def temperament_templates(
     ]
 
 
-@router.post("/temperament-templates", response_model=TemplateResponse, status_code=201)
+@router.post(
+    "/temperament-templates",
+    tags=["Admin Clinical Settings"],
+    response_model=TemplateResponse,
+    status_code=201,
+)
 async def create_template(
     payload: TemplateWrite, service: ClinicalServiceDependency, actor: Doctor
 ) -> TemplateResponse:
@@ -236,14 +268,22 @@ async def create_template(
     )
 
 
-@router.patch("/temperament-templates/{template_id}", response_model=TemplateResponse)
+@router.patch(
+    "/temperament-templates/{template_id}",
+    tags=["Admin Clinical Settings"],
+    response_model=TemplateResponse,
+)
 async def deactivate_template(
     template_id: RecordID, active: bool, service: ClinicalServiceDependency, _: Doctor
 ) -> TemplateResponse:
     return TemplateResponse.model_validate(await service.set_template_active(template_id, active))
 
 
-@router.put("/temperament-templates/{template_id}", response_model=TemplateResponse)
+@router.put(
+    "/temperament-templates/{template_id}",
+    tags=["Admin Clinical Settings"],
+    response_model=TemplateResponse,
+)
 async def update_template(
     template_id: RecordID,
     payload: TemplatePatch,
@@ -255,7 +295,11 @@ async def update_template(
     )
 
 
-@router.get("/problem-categories", response_model=list[ProblemCategoryResponse])
+@router.get(
+    "/problem-categories",
+    tags=["Admin Clinical Settings"],
+    response_model=list[ProblemCategoryResponse],
+)
 async def problem_categories(
     service: ClinicalServiceDependency, _: Manager, active_only: bool = False
 ) -> list[ProblemCategoryResponse]:
@@ -264,7 +308,12 @@ async def problem_categories(
     ]
 
 
-@router.post("/problem-categories", response_model=ProblemCategoryResponse, status_code=201)
+@router.post(
+    "/problem-categories",
+    tags=["Admin Clinical Settings"],
+    response_model=ProblemCategoryResponse,
+    status_code=201,
+)
 async def create_problem_category(
     payload: ProblemCategoryWrite, service: ClinicalServiceDependency, _: Doctor
 ) -> ProblemCategoryResponse:
@@ -273,7 +322,11 @@ async def create_problem_category(
     )
 
 
-@router.patch("/problem-categories/{category_id}", response_model=ProblemCategoryResponse)
+@router.patch(
+    "/problem-categories/{category_id}",
+    tags=["Admin Clinical Settings"],
+    response_model=ProblemCategoryResponse,
+)
 async def deactivate_problem_category(
     category_id: RecordID, active: bool, service: ClinicalServiceDependency, _: Doctor
 ) -> ProblemCategoryResponse:
@@ -282,7 +335,11 @@ async def deactivate_problem_category(
     )
 
 
-@router.put("/problem-categories/{category_id}", response_model=ProblemCategoryResponse)
+@router.put(
+    "/problem-categories/{category_id}",
+    tags=["Admin Clinical Settings"],
+    response_model=ProblemCategoryResponse,
+)
 async def update_problem_category(
     category_id: RecordID,
     payload: ProblemCategoryPatch,
@@ -294,7 +351,12 @@ async def update_problem_category(
     )
 
 
-@router.post("/prescriptions", response_model=PrescriptionResponse, status_code=201)
+@router.post(
+    "/prescriptions",
+    tags=["Admin Prescriptions"],
+    response_model=PrescriptionResponse,
+    status_code=201,
+)
 async def create_prescription(
     payload: PrescriptionCreate, service: ClinicalServiceDependency, actor: Doctor
 ) -> PrescriptionResponse:
@@ -303,7 +365,11 @@ async def create_prescription(
     )
 
 
-@router.get("/prescriptions/me", response_model=list[PatientPrescriptionResponse])
+@router.get(
+    "/prescriptions/me",
+    tags=["User Prescriptions"],
+    response_model=list[PatientPrescriptionResponse],
+)
 async def my_prescriptions(
     service: ClinicalServiceDependency, actor: CurrentUser
 ) -> list[PatientPrescriptionResponse]:
@@ -336,7 +402,9 @@ async def my_prescriptions(
     ]
 
 
-@router.get("/prescriptions/{prescription_id}/pdf")
+@router.get(
+    "/prescriptions/{prescription_id}/pdf", tags=["Admin Prescriptions", "User Prescriptions"]
+)
 async def download_prescription_pdf(
     prescription_id: RecordID,
     service: ClinicalServiceDependency,
@@ -381,7 +449,11 @@ async def download_prescription_pdf(
     )
 
 
-@router.get("/prescriptions/{prescription_id}", response_model=PrescriptionResponse)
+@router.get(
+    "/prescriptions/{prescription_id}",
+    tags=["Admin Prescriptions"],
+    response_model=PrescriptionResponse,
+)
 async def get_prescription(
     prescription_id: RecordID, service: ClinicalServiceDependency, actor: Doctor
 ) -> PrescriptionResponse:
@@ -390,6 +462,7 @@ async def get_prescription(
 
 @router.post(
     "/prescriptions/{prescription_id}/items",
+    tags=["Admin Prescriptions"],
     response_model=PrescriptionItemResponse,
     status_code=201,
 )
@@ -404,7 +477,9 @@ async def add_prescription_item(
 
 
 @router.patch(
-    "/prescriptions/{prescription_id}/items/{item_id}", response_model=PrescriptionItemResponse
+    "/prescriptions/{prescription_id}/items/{item_id}",
+    tags=["Admin Prescriptions"],
+    response_model=PrescriptionItemResponse,
 )
 async def update_prescription_item(
     prescription_id: RecordID,
@@ -421,6 +496,7 @@ async def update_prescription_item(
 
 @router.post(
     "/prescriptions/{prescription_id}/items/{item_id}/restore-defaults",
+    tags=["Admin Prescriptions"],
     response_model=PrescriptionItemResponse,
 )
 async def restore_prescription_defaults(
@@ -435,7 +511,9 @@ async def restore_prescription_defaults(
 
 
 @router.delete(
-    "/prescriptions/{prescription_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT
+    "/prescriptions/{prescription_id}/items/{item_id}",
+    tags=["Admin Prescriptions"],
+    status_code=status.HTTP_204_NO_CONTENT,
 )
 async def remove_prescription_item(
     prescription_id: RecordID,
@@ -446,7 +524,11 @@ async def remove_prescription_item(
     await service.remove_prescription_item(prescription_id, item_id, actor)
 
 
-@router.post("/prescriptions/{prescription_id}/finalize", response_model=PrescriptionResponse)
+@router.post(
+    "/prescriptions/{prescription_id}/finalize",
+    tags=["Admin Prescriptions"],
+    response_model=PrescriptionResponse,
+)
 async def finalize_prescription(
     prescription_id: RecordID, service: ClinicalServiceDependency, actor: Doctor
 ) -> PrescriptionResponse:

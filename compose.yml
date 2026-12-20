@@ -1,18 +1,29 @@
+x-clinic-environment: &clinic-environment
+  APP_ENV: ${APP_ENV:-production}
+  DATABASE_ENABLED: "true"
+  DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL for Compose PostgreSQL}
+  AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Set a random AUTH_TOKEN_SECRET in .env}
+
 services:
   app:
-    build: .
+    build: &clinic-build
+      context: .
+      args:
+        INSTALL_DB: "true"
     env_file:
       - path: .env
         required: false
     environment:
-      APP_ENV: ${APP_ENV:-production}
+      <<: *clinic-environment
       APP_HOST: 0.0.0.0
       APP_PORT: "8000"
-      DATABASE_ENABLED: "false"
       DOCS_ENABLED: ${DOCS_ENABLED:-false}
       LOG_FORMAT: ${LOG_FORMAT:-json}
     ports:
       - "127.0.0.1:${APP_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     stop_grace_period: 40s
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
@@ -20,3 +31,29 @@ services:
       timeout: 4s
       retries: 3
       start_period: 15s
+
+  migrate:
+    build: *clinic-build
+    command: ["tortoise", "-c", "app.modules.clinic.migration_config.TORTOISE_ORM", "migrate"]
+    environment: *clinic-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a PostgreSQL password}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  postgres-data:

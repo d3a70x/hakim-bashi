@@ -28,7 +28,7 @@ from app.modules.auth.dependencies import CurrentUser, require_roles
 from app.modules.auth.models import Role, UserRecord
 from app.modules.patients.models import MedicalRecord
 
-router = APIRouter(prefix="/appointments", tags=["appointments"])
+router = APIRouter(prefix="/appointments")
 AppointmentID = Annotated[int, Path(ge=1)]
 DoctorOrAdmin = Annotated[UserRecord, Depends(require_roles(Role.SUPER_ADMIN, Role.DOCTOR))]
 ReceptionOrAdmin = Annotated[
@@ -68,7 +68,9 @@ def appointment_response(row) -> AppointmentResponse:
     )
 
 
-@router.post("/schedule", response_model=SchedulePeriodResponse, status_code=201)
+@router.post(
+    "/schedule", tags=["Admin Appointments"], response_model=SchedulePeriodResponse, status_code=201
+)
 async def create_schedule(
     payload: SchedulePeriodWrite, service: AppointmentServiceDependency, _: Manager
 ) -> SchedulePeriodResponse:
@@ -77,7 +79,7 @@ async def create_schedule(
     return period_response(await service.create_period(values))
 
 
-@router.get("/schedule", response_model=list[SchedulePeriodResponse])
+@router.get("/schedule", tags=["Admin Appointments"], response_model=list[SchedulePeriodResponse])
 async def list_schedule(
     service: AppointmentServiceDependency,
     _: ReceptionOrAdmin,
@@ -86,7 +88,9 @@ async def list_schedule(
     return [period_response(row) for row in await service.periods(doctor_id)]
 
 
-@router.delete("/schedule/{period_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/schedule/{period_id}", tags=["Admin Appointments"], status_code=status.HTTP_204_NO_CONTENT
+)
 async def delete_schedule(
     period_id: int, service: AppointmentServiceDependency, _: Manager
 ) -> None:
@@ -94,7 +98,10 @@ async def delete_schedule(
 
 
 @router.get(
-    "/availability", response_model=AvailabilityResponse, responses=problem_documentation(404, 422)
+    "/availability",
+    tags=["Admin Appointments", "User Appointments"],
+    response_model=AvailabilityResponse,
+    responses=problem_documentation(404, 422),
 )
 async def availability(
     service: AppointmentServiceDependency,
@@ -121,6 +128,7 @@ async def availability(
 
 @router.post(
     "",
+    tags=["Admin Appointments"],
     response_model=AppointmentResponse,
     status_code=201,
     responses=problem_documentation(404, 409),
@@ -140,7 +148,7 @@ async def manual_appointment(
     return appointment_response(row)
 
 
-@router.post("/me", response_model=AppointmentResponse, status_code=201)
+@router.post("/me", tags=["User Appointments"], response_model=AppointmentResponse, status_code=201)
 async def book_appointment(
     payload: PatientAppointmentWrite, service: AppointmentServiceDependency, actor: CurrentUser
 ) -> AppointmentResponse:
@@ -165,7 +173,7 @@ async def book_appointment(
     return appointment_response(row)
 
 
-@router.get("", response_model=AppointmentPage)
+@router.get("", tags=["Admin Appointments", "User Appointments"], response_model=AppointmentPage)
 async def list_appointments(
     service: AppointmentServiceDependency,
     actor: CurrentUser,
@@ -203,7 +211,11 @@ async def list_appointments(
     )
 
 
-@router.get("/{appointment_id}", response_model=AppointmentResponse)
+@router.get(
+    "/{appointment_id}",
+    tags=["Admin Appointments", "User Appointments"],
+    response_model=AppointmentResponse,
+)
 async def get_appointment(
     appointment_id: AppointmentID, service: AppointmentServiceDependency, actor: CurrentUser
 ) -> AppointmentResponse:
@@ -211,7 +223,9 @@ async def get_appointment(
     return appointment_response(row)
 
 
-@router.post("/{appointment_id}/confirm", response_model=AppointmentResponse)
+@router.post(
+    "/{appointment_id}/confirm", tags=["Admin Appointments"], response_model=AppointmentResponse
+)
 async def confirm_appointment(
     appointment_id: AppointmentID, service: AppointmentServiceDependency, actor: ReceptionOrAdmin
 ) -> AppointmentResponse:
@@ -220,7 +234,9 @@ async def confirm_appointment(
     )
 
 
-@router.post("/{appointment_id}/check-in", response_model=AppointmentResponse)
+@router.post(
+    "/{appointment_id}/check-in", tags=["Admin Appointments"], response_model=AppointmentResponse
+)
 async def check_in(
     appointment_id: AppointmentID, service: AppointmentServiceDependency, actor: ReceptionOrAdmin
 ) -> AppointmentResponse:
@@ -229,7 +245,9 @@ async def check_in(
     )
 
 
-@router.post("/{appointment_id}/complete", response_model=AppointmentResponse)
+@router.post(
+    "/{appointment_id}/complete", tags=["Admin Appointments"], response_model=AppointmentResponse
+)
 async def complete(
     appointment_id: AppointmentID, service: AppointmentServiceDependency, actor: DoctorOrAdmin
 ) -> AppointmentResponse:
@@ -238,7 +256,9 @@ async def complete(
     )
 
 
-@router.post("/{appointment_id}/no-show", response_model=AppointmentResponse)
+@router.post(
+    "/{appointment_id}/no-show", tags=["Admin Appointments"], response_model=AppointmentResponse
+)
 async def no_show(
     appointment_id: AppointmentID, service: AppointmentServiceDependency, actor: ReceptionOrAdmin
 ) -> AppointmentResponse:
@@ -247,7 +267,11 @@ async def no_show(
     )
 
 
-@router.post("/{appointment_id}/cancel", response_model=AppointmentResponse)
+@router.post(
+    "/{appointment_id}/cancel",
+    tags=["Admin Appointments", "User Appointments"],
+    response_model=AppointmentResponse,
+)
 async def cancel(
     appointment_id: AppointmentID,
     payload: AppointmentStatusChange,
@@ -263,7 +287,11 @@ async def cancel(
     return appointment_response(row)
 
 
-@router.post("/{appointment_id}/reschedule", response_model=AppointmentResponse)
+@router.post(
+    "/{appointment_id}/reschedule",
+    tags=["Admin Appointments", "User Appointments"],
+    response_model=AppointmentResponse,
+)
 async def reschedule(
     appointment_id: AppointmentID,
     payload: RescheduleRequest,
@@ -275,7 +303,12 @@ async def reschedule(
     )
 
 
-@router.post("/schedule/close-day", status_code=204, responses=problem_documentation(409))
+@router.post(
+    "/schedule/close-day",
+    tags=["Admin Appointments"],
+    status_code=204,
+    responses=problem_documentation(409),
+)
 async def close_day(
     payload: CloseDayRequest, service: AppointmentServiceDependency, _: Manager
 ) -> None:
@@ -287,7 +320,9 @@ async def close_day(
     )
 
 
-@router.get("/schedule/close-day/conflicts", response_model=CloseDayConflicts)
+@router.get(
+    "/schedule/close-day/conflicts", tags=["Admin Appointments"], response_model=CloseDayConflicts
+)
 async def close_day_conflicts(
     service: AppointmentServiceDependency,
     actor: Manager,

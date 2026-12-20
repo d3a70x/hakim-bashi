@@ -21,7 +21,7 @@ from app.modules.billing.schemas import (
 )
 from app.modules.documents.render import invoice_pdf
 
-router = APIRouter(prefix="/billing", tags=["billing"])
+router = APIRouter(prefix="/billing")
 InvoiceID = Annotated[int, Path(ge=1)]
 Staff = Annotated[
     UserRecord, Depends(require_roles(Role.SUPER_ADMIN, Role.DOCTOR, Role.RECEPTIONIST))
@@ -82,6 +82,7 @@ def invoice_response(row: Invoice) -> InvoiceResponse:
 
 @router.post(
     "/invoices",
+    tags=["Admin Billing"],
     response_model=InvoiceResponse,
     status_code=201,
     responses=problem_documentation(404, 409),
@@ -95,7 +96,9 @@ async def create_invoice(
     return invoice_response(row)
 
 
-@router.get("/invoices", response_model=list[InvoiceResponse])
+@router.get(
+    "/invoices", tags=["Admin Billing", "User Billing"], response_model=list[InvoiceResponse]
+)
 async def list_invoices(
     service: BillingServiceDependency,
     actor: CurrentUser,
@@ -107,14 +110,18 @@ async def list_invoices(
     return [invoice_response(row) for row in rows]
 
 
-@router.get("/invoices/{invoice_id}", response_model=InvoiceResponse)
+@router.get(
+    "/invoices/{invoice_id}", tags=["Admin Billing", "User Billing"], response_model=InvoiceResponse
+)
 async def get_invoice(
     invoice_id: InvoiceID, service: BillingServiceDependency, actor: CurrentUser
 ) -> InvoiceResponse:
     return invoice_response(await service.get_invoice(invoice_id, actor))
 
 
-@router.post("/invoices/{invoice_id}/payments", response_model=InvoiceResponse)
+@router.post(
+    "/invoices/{invoice_id}/payments", tags=["Admin Billing"], response_model=InvoiceResponse
+)
 async def add_payment(
     invoice_id: InvoiceID,
     payload: PaymentWrite,
@@ -124,7 +131,9 @@ async def add_payment(
     return invoice_response(await service.add_payment(invoice_id, actor, payload.model_dump()))
 
 
-@router.post("/invoices/{invoice_id}/refund", response_model=InvoiceResponse)
+@router.post(
+    "/invoices/{invoice_id}/refund", tags=["Admin Billing"], response_model=InvoiceResponse
+)
 async def refund(
     invoice_id: InvoiceID,
     payload: RefundWrite,
@@ -138,14 +147,18 @@ async def refund(
     )
 
 
-@router.post("/invoices/{invoice_id}/dispense", response_model=InvoiceResponse)
+@router.post(
+    "/invoices/{invoice_id}/dispense", tags=["Admin Billing"], response_model=InvoiceResponse
+)
 async def dispense(
     invoice_id: InvoiceID, service: BillingServiceDependency, actor: Staff
 ) -> InvoiceResponse:
     return invoice_response(await service.dispense(invoice_id, actor))
 
 
-@router.post("/invoices/{invoice_id}/cancel", response_model=InvoiceResponse)
+@router.post(
+    "/invoices/{invoice_id}/cancel", tags=["Admin Billing"], response_model=InvoiceResponse
+)
 async def cancel_invoice(
     invoice_id: InvoiceID,
     payload: InvoiceCancel,
@@ -155,7 +168,7 @@ async def cancel_invoice(
     return invoice_response(await service.cancel(invoice_id, actor, payload.reason))
 
 
-@router.get("/invoices/{invoice_id}/pdf")
+@router.get("/invoices/{invoice_id}/pdf", tags=["Admin Billing", "User Billing"])
 async def download_invoice_pdf(
     invoice_id: InvoiceID,
     service: BillingServiceDependency,

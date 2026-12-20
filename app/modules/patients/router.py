@@ -24,7 +24,7 @@ from app.modules.patients.schemas import (
     StatusChange,
 )
 
-router = APIRouter(prefix="/patients", tags=["patients"])
+router = APIRouter(prefix="/patients")
 PatientID = Annotated[int, Path(ge=1)]
 Admin = Annotated[
     UserRecord, Depends(require_roles(Role.SUPER_ADMIN, Role.DOCTOR, Role.RECEPTIONIST))
@@ -72,7 +72,11 @@ def account_response(user: UserRecord, record: MedicalRecord | None = None) -> A
 
 
 @router.post(
-    "", status_code=201, response_model=PatientRecordResponse, responses=problem_documentation(409)
+    "",
+    tags=["Admin Patients"],
+    status_code=201,
+    response_model=PatientRecordResponse,
+    responses=problem_documentation(409),
 )
 async def create_record(
     payload: PatientRecordWrite, service: PatientServiceDependency, _: Admin
@@ -81,7 +85,7 @@ async def create_record(
     return patient_response(record)
 
 
-@router.get("", response_model=PatientRecordPage)
+@router.get("", tags=["Admin Patients"], response_model=PatientRecordPage)
 async def list_records(
     service: PatientServiceDependency,
     _: Admin,
@@ -99,7 +103,10 @@ async def list_records(
 
 
 @router.get(
-    "/{record_id}", response_model=PatientRecordResponse, responses=problem_documentation(403, 404)
+    "/{record_id}",
+    tags=["Admin Patients", "User Profile"],
+    response_model=PatientRecordResponse,
+    responses=problem_documentation(403, 404),
 )
 async def get_record(
     record_id: PatientID, service: PatientServiceDependency, actor: CurrentUser
@@ -107,21 +114,23 @@ async def get_record(
     return patient_response(await service.get_record(record_id, actor))
 
 
-@router.put("/{record_id}", response_model=PatientRecordResponse)
+@router.put("/{record_id}", tags=["Admin Patients"], response_model=PatientRecordResponse)
 async def update_record(
     record_id: PatientID, payload: PatientRecordWrite, service: PatientServiceDependency, _: Admin
 ) -> PatientRecordResponse:
     return patient_response(await service.update_record(record_id, payload.model_dump()))
 
 
-@router.delete("/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{record_id}", tags=["Admin Patients"], status_code=status.HTTP_204_NO_CONTENT)
 async def archive_record(
     record_id: PatientID, service: PatientServiceDependency, _: Manager
 ) -> None:
     await service.archive_record(record_id)
 
 
-@router.post("/{record_id}/link-account", response_model=PatientRecordResponse)
+@router.post(
+    "/{record_id}/link-account", tags=["Admin Patients"], response_model=PatientRecordResponse
+)
 async def link_account(
     record_id: PatientID, payload: AccountLink, service: PatientServiceDependency, _: Manager
 ) -> PatientRecordResponse:
@@ -129,7 +138,10 @@ async def link_account(
 
 
 @router.get(
-    "/me/profile", response_model=PatientRecordResponse, responses=problem_documentation(404)
+    "/me/profile",
+    tags=["User Profile"],
+    response_model=PatientRecordResponse,
+    responses=problem_documentation(404),
 )
 async def own_profile(
     service: PatientServiceDependency, actor: CurrentUser
@@ -137,7 +149,7 @@ async def own_profile(
     return patient_response(await service.own_record(actor))
 
 
-@router.patch("/me/profile", response_model=PatientRecordResponse)
+@router.patch("/me/profile", tags=["User Profile"], response_model=PatientRecordResponse)
 async def update_own_profile(
     payload: PatientProfileUpdate, service: PatientServiceDependency, actor: CurrentUser
 ) -> PatientRecordResponse:
@@ -145,14 +157,18 @@ async def update_own_profile(
     return patient_response(record)
 
 
-@router.get("/me/preferences", response_model=PatientNotificationPreferenceResponse)
+@router.get(
+    "/me/preferences", tags=["User Profile"], response_model=PatientNotificationPreferenceResponse
+)
 async def own_preferences(
     service: PatientServiceDependency, actor: CurrentUser
 ) -> PatientNotificationPreferenceResponse:
     return PatientNotificationPreferenceResponse.model_validate(await service.preferences(actor))
 
 
-@router.put("/me/preferences", response_model=PatientNotificationPreferenceResponse)
+@router.put(
+    "/me/preferences", tags=["User Profile"], response_model=PatientNotificationPreferenceResponse
+)
 async def update_own_preferences(
     payload: PatientNotificationPreferenceUpdate,
     service: PatientServiceDependency,
@@ -162,7 +178,7 @@ async def update_own_preferences(
     return PatientNotificationPreferenceResponse.model_validate(row)
 
 
-@router.get("/accounts", response_model=list[AccountResponse])
+@router.get("/accounts", tags=["Admin Patient Accounts"], response_model=list[AccountResponse])
 async def list_accounts(
     service: PatientServiceDependency,
     _actor: Manager,
@@ -175,7 +191,11 @@ async def list_accounts(
     return [account_response(row, getattr(row, "medical_record", None)) for row in rows]
 
 
-@router.get("/accounts/{account_id}/history", response_model=list[AccountStatusEventResponse])
+@router.get(
+    "/accounts/{account_id}/history",
+    tags=["Admin Patient Accounts"],
+    response_model=list[AccountStatusEventResponse],
+)
 async def account_history(
     account_id: int, service: PatientServiceDependency, _: Manager
 ) -> list[AccountStatusEventResponse]:
@@ -192,7 +212,11 @@ async def account_history(
     ]
 
 
-@router.post("/accounts/{account_id}/approve", response_model=AccountResponse)
+@router.post(
+    "/accounts/{account_id}/approve",
+    tags=["Admin Patient Accounts"],
+    response_model=AccountResponse,
+)
 async def approve_account(
     account_id: int, service: PatientServiceDependency, actor: Manager
 ) -> AccountResponse:
@@ -201,7 +225,9 @@ async def approve_account(
     )
 
 
-@router.post("/accounts/{account_id}/reject", response_model=AccountResponse)
+@router.post(
+    "/accounts/{account_id}/reject", tags=["Admin Patient Accounts"], response_model=AccountResponse
+)
 async def reject_account(
     account_id: int, payload: StatusChange, service: PatientServiceDependency, actor: Manager
 ) -> AccountResponse:
@@ -212,7 +238,11 @@ async def reject_account(
     )
 
 
-@router.post("/accounts/{account_id}/suspend", response_model=AccountResponse)
+@router.post(
+    "/accounts/{account_id}/suspend",
+    tags=["Admin Patient Accounts"],
+    response_model=AccountResponse,
+)
 async def suspend_account(
     account_id: int, payload: StatusChange, service: PatientServiceDependency, actor: Manager
 ) -> AccountResponse:
@@ -223,7 +253,11 @@ async def suspend_account(
     )
 
 
-@router.post("/accounts/{account_id}/reactivate", response_model=AccountResponse)
+@router.post(
+    "/accounts/{account_id}/reactivate",
+    tags=["Admin Patient Accounts"],
+    response_model=AccountResponse,
+)
 async def reactivate_account(
     account_id: int, service: PatientServiceDependency, actor: Manager
 ) -> AccountResponse:

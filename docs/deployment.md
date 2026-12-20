@@ -1,31 +1,26 @@
 # Deployment
 
-Build and run the default image with Docker or Compose:
+Build and run the standalone image to serve operational probes:
 
 ```bash
 docker build -t hakim-bashi-api .
 docker run --rm -p 127.0.0.1:8000:8000 hakim-bashi-api
 ```
 
-```bash
-docker compose up --build -d --wait
-curl -fsS http://127.0.0.1:8000/ready
-docker compose down
-```
-
 The image uses a non-root user and installs locked runtime dependencies. The startup command runs Uvicorn directly through the Python module and allows 20 seconds to finish active requests on shutdown. Compose allows 40 seconds for request draining and resource cleanup. Use Docker Compose 2.24 or newer for optional `.env` support.
 
-## Optional PostgreSQL
+## Clinic stack
 
-Use the Compose override to build with `INSTALL_DB=true` and start PostgreSQL on the private Compose network. Set the application URL, a 32-character-or-longer random `AUTH_TOKEN_SECRET`, and matching database credentials before bringing up the stack. For a fresh local volume:
+The single `compose.yml` builds the API with `INSTALL_DB=true` and starts PostgreSQL on the private Compose network. Set the application URL, a random `AUTH_TOKEN_SECRET` of at least 32 characters, and matching database credentials before bringing up the stack. For a fresh local volume:
 
 ```bash
 export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 export DATABASE_URL="postgres://app:${POSTGRES_PASSWORD}@postgres:5432/app"
-export AUTH_TOKEN_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
-docker compose -f compose.yml -f compose.db.yml up --build -d --wait
+export AUTH_TOKEN_SECRET="$(openssl rand -hex 48)"
+export DOCS_ENABLED=true
+docker compose up --build -d --wait
 curl -fsS http://127.0.0.1:8000/ready
-docker compose -f compose.yml -f compose.db.yml down
+docker compose down
 ```
 
 The `migrate` service applies the reviewed clinic migrations after PostgreSQL is healthy and before the app starts. The `postgres-data` volume persists across ordinary shutdowns. Keep using the credentials chosen when the database was initialized, or rotate them through PostgreSQL. You can override `POSTGRES_USER` and `POSTGRES_DB` and must match the application URL. The database host port stays private to the Compose network. [Compose startup ordering](https://docs.docker.com/compose/how-tos/startup-order/)

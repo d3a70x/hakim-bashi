@@ -21,7 +21,7 @@ from app.modules.pharmacy.schemas import (
     PriceHistoryResponse,
 )
 
-router = APIRouter(prefix="/pharmacy", tags=["pharmacy"])
+router = APIRouter(prefix="/pharmacy", tags=["Admin Pharmacy"])
 MedicationID = Annotated[int, Path(ge=1)]
 Pharmacist = Annotated[
     UserRecord, Depends(require_roles(Role.SUPER_ADMIN, Role.DOCTOR, Role.RECEPTIONIST))

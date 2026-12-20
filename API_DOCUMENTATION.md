@@ -2,6 +2,8 @@
 
 The API is mounted below `API_PREFIX` (default `/api/v1`). Clinic endpoints are enabled when `DATABASE_ENABLED=true`. Interactive OpenAPI documentation is available at `/docs` when `DOCS_ENABLED=true`.
 
+Swagger tags combine the audience and feature, such as **Admin Auth**, **User Auth**, **Admin Appointments**, and **User Appointments**. Shared endpoints appear under the feature tag for each audience. Health and readiness probes are listed under **operations**.
+
 Use `Authorization: Bearer <access_token>` for protected routes. Access tokens expire after the configured short lifetime; `/auth/refresh` rotates opaque refresh tokens. Responses use RFC 9457 Problem Details for application errors.
 
 ## Authentication and patient accounts

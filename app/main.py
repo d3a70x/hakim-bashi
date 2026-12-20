@@ -28,5 +28,26 @@ if settings.database_enabled:
         ),
         database_apps=CLINIC_DATABASE_APPS,
     )
+    app.openapi_tags = [
+        {"name": "Admin Auth"},
+        {"name": "Admin Dashboard"},
+        {"name": "Admin Staff"},
+        {"name": "Admin Settings"},
+        {"name": "Admin Patients"},
+        {"name": "Admin Patient Accounts"},
+        {"name": "Admin Appointments"},
+        {"name": "Admin Examinations"},
+        {"name": "Admin Prescriptions"},
+        {"name": "Admin Clinical Settings"},
+        {"name": "Admin Pharmacy"},
+        {"name": "Admin Billing"},
+        {"name": "User Auth"},
+        {"name": "User Profile"},
+        {"name": "User Appointments"},
+        {"name": "User Examinations"},
+        {"name": "User Prescriptions"},
+        {"name": "User Billing"},
+        {"name": "operations", "description": "Application health and readiness."},
+    ]
 else:
     app = create_app(settings)
