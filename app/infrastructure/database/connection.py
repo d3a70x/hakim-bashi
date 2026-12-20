@@ -65,7 +65,11 @@ def _connection_without_models(settings: Settings) -> BaseDBAsyncClient:
 
 @asynccontextmanager
 async def open_database(
-    settings: Settings, apps: Mapping[str, DatabaseApp], logger: logging.Logger
+    settings: Settings,
+    apps: Mapping[str, DatabaseApp],
+    logger: logging.Logger,
+    *,
+    bind_context: bool = False,
 ) -> AsyncIterator[Database]:
     """Initialize Tortoise and verify connectivity, then release resources on exit."""
     # The driver's debug output can contain SQL parameters.
@@ -95,7 +99,12 @@ async def open_database(
                 f"Database startup failed ({type(exc).__name__}). "
                 "Check DATABASE_URL, database availability, and model registration."
             ) from None
-        yield Database(connection, orm)
+        database = Database(connection, orm)
+        if bind_context and orm is not None:
+            with orm:
+                yield database
+        else:
+            yield database
     finally:
         if connection is not None:
             try:

@@ -1,6 +1,6 @@
-# FastAPI Boilerplate
+# Hakim Bashi Clinic API
 
-A Python 3.12+ backend template built around feature modules, explicit dependency injection, and a small operational core. Business rules live in services, HTTP contracts live at the edge, and relational persistence is available through the optional `db` extra.
+A Python 3.12+ FastAPI backend for the Persian traditional medicine clinic “حکیم باشی”. It uses feature modules, explicit dependency injection, PostgreSQL through Tortoise ORM, and Jalali calendar support. Business rules live in services and HTTP contracts live at the edge.
 
 - Application factory with typed settings, lifespan management, and configurable OpenAPI docs
 - Unversioned liveness and readiness probes, opt-in CORS, and Problem Details responses
@@ -35,11 +35,9 @@ Start with the files a feature needs and add contracts or adapters when they ena
 
 ## Quick start
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/). Set `REPOSITORY_URL` to the URL of the repository you want to clone, or start with `uv sync` from an existing checkout. uv can install the Python version selected by `.python-version`.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and start from this checkout. The default app serves health and readiness probes. Clinic routes require the database extra and are registered only when `DATABASE_ENABLED=true`.
 
 ```bash
-git clone "$REPOSITORY_URL" fastapi-boilerplate
-cd fastapi-boilerplate
 uv sync --locked
 cp .env.example .env
 uv run uvicorn app.main:app --reload
@@ -87,6 +85,29 @@ curl -fsS 'http://127.0.0.1:8000/api/v1/items?limit=20&offset=0'
 
 The example also supports retrieving, replacing, and deleting an item at `/api/v1/items/{id}`. The [database guide](docs/database.md) covers PostgreSQL, model registration, migrations, and transaction boundaries.
 
+## Clinic backend with PostgreSQL
+
+Copy `.env.example` to `.env`, set a database password and a random token secret, then set `DATABASE_URL` to use the same PostgreSQL credentials. Generate a token secret with `python -c 'import secrets; print(secrets.token_urlsafe(48))'`.
+
+```bash
+# Edit .env: set AUTH_TOKEN_SECRET, POSTGRES_PASSWORD, and
+# DATABASE_URL=postgres://app:<same-password>@postgres:5432/app
+docker compose -f compose.yml -f compose.db.yml up --build -d --wait
+docker compose -f compose.yml -f compose.db.yml exec app python -m app.cli create-admin --username admin
+docker compose -f compose.yml -f compose.db.yml exec app python -m app.cli seed-demo
+```
+
+The migration service applies reviewed migrations before the API starts. Then open `http://127.0.0.1:8000/docs` when `DOCS_ENABLED=true`. For local development, keep `SMS_MODE=mock`; use the configured webhook provider only with credentials supplied outside source control. Run `python -m app.cli send-reminders` from a scheduler to send due reminders.
+
+Run the server against an existing PostgreSQL instance with `uv sync --locked --extra db`, `DATABASE_ENABLED=true`, a valid `DATABASE_URL`, and a random `AUTH_TOKEN_SECRET`. Apply migrations with:
+
+```bash
+uv run --locked --extra db tortoise -c app.modules.clinic.migration_config.TORTOISE_ORM migrate
+uv run --locked --extra db uvicorn app.main:app --reload
+```
+
+See [API documentation](API_DOCUMENTATION.md), [database schema](DATABASE_SCHEMA.md), and [deployment guidance](docs/deployment.md).
+
 ## Docker
 
 ```bash
@@ -94,7 +115,7 @@ docker compose up --build -d --wait
 docker compose down
 ```
 
-Use [the PostgreSQL Compose override](docs/deployment.md#optional-postgresql) to build the database image and start PostgreSQL with persistent storage. The standalone Docker image serves the default app. Adopt an example into `app/` when you want to ship that feature in the image.
+The PostgreSQL Compose override builds the clinic image and starts PostgreSQL with persistent storage. `compose.yml` alone serves operational probes without the clinic modules.
 
 ## Quality checks
 
@@ -107,7 +128,7 @@ Use [the PostgreSQL Compose override](docs/deployment.md#optional-postgresql) to
 | Database and common tests | `make test-db` | `uv sync --locked --extra db` then `uv run --no-sync pytest -m "not base"` |
 | Both installation modes | `make check` | Run both test commands, then `uv lock --check`, `uv run --no-sync ruff check .`, `uv run --no-sync ruff format --check .`, and `uv run --no-sync pyright` |
 
-See the [testing guide](docs/testing.md) for running selected tests.
+See the [testing guide](docs/testing.md) for base and database test modes. `uv sync --locked --extra db` installs the optional relational driver.
 
 ## Start a project from this template
 

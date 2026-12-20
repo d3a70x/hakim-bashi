@@ -1,0 +1,146 @@
+"""Patient record and registration review workflows."""
+
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
+from datetime import UTC, datetime
+from typing import Any
+
+from app.core.exceptions import AuthorizationError, BusinessRuleError, ConflictError, NotFoundError
+from app.modules.auth.models import AccountStatus, Role, UserRecord
+from app.modules.auth.service import normalize_iranian_mobile
+from app.modules.patients.models import MedicalRecord, PatientNotificationPreference
+from app.modules.patients.repository import PatientRepository
+
+
+class PatientService:
+    def __init__(
+        self,
+        repository: PatientRepository,
+        transaction: Callable[[], AbstractAsyncContextManager[object]],
+    ) -> None:
+        self.repository = repository
+        self.transaction = transaction
+
+    async def create_record(self, values: dict[str, Any]) -> MedicalRecord:
+        values = self._normalize_values(values)
+        if await self.repository.duplicate(values):
+            raise ConflictError("A matching patient record already exists.")
+        return await self.repository.create(values)
+
+    async def list_records(
+        self, *, search: str | None, archived: bool, limit: int, offset: int
+    ) -> tuple[list[MedicalRecord], int]:
+        return await self.repository.list(
+            search=search, archived=archived, limit=limit, offset=offset
+        )
+
+    async def update_record(self, record_id: int, values: dict[str, Any]) -> MedicalRecord:
+        record = await self.repository.get(record_id)
+        if record is None:
+            raise NotFoundError("Patient record not found.")
+        values = self._normalize_values(values)
+        if await self.repository.duplicate(values, excluding_id=record.id):
+            raise ConflictError("A matching patient record already exists.")
+        return await self.repository.update(record, values)
+
+    async def archive_record(self, record_id: int) -> None:
+        record = await self.repository.get(record_id)
+        if record is None:
+            raise NotFoundError("Patient record not found.")
+        record.archived_at = datetime.now(UTC)
+        await record.save(update_fields=("archived_at", "updated_at"))
+
+    async def get_record(self, record_id: int, actor: UserRecord) -> MedicalRecord:
+        record = await self.repository.get(record_id)
+        if record is None:
+            raise NotFoundError("Patient record not found.")
+        if actor.role == Role.PATIENT and record.account_id != actor.id:
+            raise AuthorizationError("You do not have access to this patient record.")
+        return record
+
+    async def link_account(self, record_id: int, account_id: int) -> MedicalRecord:
+        async with self.transaction():
+            record = await self.repository.get(record_id, lock=True)
+            user = await self.repository.user(account_id, lock=True)
+            if record is None or user is None:
+                raise NotFoundError("Patient record or account not found.")
+            if record.account_id is not None or user.status != AccountStatus.APPROVED:
+                raise ConflictError("Only an approved unlinked patient account can be linked.")
+            if await self.repository.linked_record_for_account(account_id):
+                raise ConflictError("The patient account is already linked to a medical record.")
+            await self.repository.link(record, user)
+        return record
+
+    async def own_record(self, user: UserRecord) -> MedicalRecord:
+        if user.role != Role.PATIENT:
+            raise AuthorizationError("This endpoint is for patient accounts.")
+        record = await self.repository.linked_record_for_account(user.id)
+        if record is None or record.archived_at is not None:
+            raise NotFoundError("No active medical record is linked to this account.")
+        return record
+
+    async def update_profile(self, user: UserRecord, values: dict[str, Any]) -> MedicalRecord:
+        record = await self.own_record(user)
+        update = {
+            key: value.strip() if isinstance(value, str) else value for key, value in values.items()
+        }
+        fields = ("first_name", "last_name", "marital_status", "referrer_name")
+        for field in fields:
+            value = update.get(field)
+            if value is not None:
+                setattr(user, field, value)
+                setattr(record, field, value)
+        await user.save(update_fields=(*fields, "updated_at"))
+        await record.save(update_fields=(*fields, "updated_at"))
+        return record
+
+    async def preferences(self, user: UserRecord) -> PatientNotificationPreference:
+        if user.role != Role.PATIENT:
+            raise AuthorizationError("Patient sign-in is required.")
+        return await self.repository.preferences(user.id)
+
+    async def update_preferences(
+        self, user: UserRecord, values: dict[str, object]
+    ) -> PatientNotificationPreference:
+        row = await self.preferences(user)
+        for key, value in values.items():
+            setattr(row, key, value)
+        await row.save()
+        return row
+
+    async def list_accounts(
+        self, status: AccountStatus | None, search: str | None, limit: int, offset: int
+    ) -> tuple[list[UserRecord], int]:
+        return await self.repository.account_list(status, search, limit, offset)
+
+    async def account_history(self, user_id: int):
+        if await self.repository.account(user_id) is None:
+            raise NotFoundError("Patient account not found.")
+        return await self.repository.account_history(user_id)
+
+    async def change_account_status(
+        self, account_id: int, status: AccountStatus, actor: UserRecord, reason: str | None
+    ) -> UserRecord:
+        async with self.transaction():
+            user = await self.repository.account(account_id, lock=True)
+            if user is None:
+                raise NotFoundError("Patient account not found.")
+            if status == AccountStatus.REJECTED and not reason:
+                raise BusinessRuleError("A rejection reason is required.")
+            if user.status == status:
+                raise ConflictError("The patient account already has that status.")
+            await self.repository.set_account_status(user, status, actor, reason)
+        return user
+
+    @staticmethod
+    def _normalize_values(values: dict[str, object]) -> dict[str, object]:
+        result = {
+            key: (value.strip() if isinstance(value, str) else value)
+            for key, value in values.items()
+        }
+        for name in ("first_name", "last_name"):
+            if not result.get(name):
+                raise BusinessRuleError("Patient name fields cannot be blank.")
+        if result.get("mobile"):
+            result["mobile"] = normalize_iranian_mobile(str(result["mobile"]))
+        return result

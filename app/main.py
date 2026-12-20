@@ -1,5 +1,32 @@
-"""Default ASGI application with operational routes only."""
+"""Default ASGI application and opt-in clinic API composition."""
 
+from app.core.config import Settings
 from app.factory import create_app
 
-app = create_app()
+settings = Settings()
+
+if settings.database_enabled:
+    from app.modules.admin.router import router as admin_router
+    from app.modules.appointments.router import router as appointments_router
+    from app.modules.auth.router import router as auth_router
+    from app.modules.billing.router import router as billing_router
+    from app.modules.clinic.registration import CLINIC_DATABASE_APPS
+    from app.modules.clinical.router import router as clinical_router
+    from app.modules.patients.router import router as patients_router
+    from app.modules.pharmacy.router import router as pharmacy_router
+
+    app = create_app(
+        settings,
+        api_routers=(
+            auth_router,
+            patients_router,
+            appointments_router,
+            clinical_router,
+            pharmacy_router,
+            billing_router,
+            admin_router,
+        ),
+        database_apps=CLINIC_DATABASE_APPS,
+    )
+else:
+    app = create_app(settings)

@@ -38,6 +38,7 @@ def migrated_database(tmp_path: Path) -> Settings:
             "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
             "DATABASE_ENABLED": "true",
             "DATABASE_URL": url,
+            "AUTH_TOKEN_SECRET": "local-test-secret-012345678901234567890123456789",
         },
         capture_output=True,
         text=True,
@@ -45,7 +46,12 @@ def migrated_database(tmp_path: Path) -> Settings:
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    return Settings(app_env="testing", database_enabled=True, database_url=SecretStr(url))
+    return Settings(
+        app_env="testing",
+        database_enabled=True,
+        database_url=SecretStr(url),
+        auth_token_secret=SecretStr("local-test-secret-012345678901234567890123456789"),
+    )
 
 
 @pytest.mark.asyncio
@@ -101,7 +107,9 @@ async def test_database_apps_have_isolated_connections(
     other_path = tmp_path / "other.sqlite3"
     copyfile(original, other_path)
     other_settings = Settings(
-        database_enabled=True, database_url=SecretStr(f"sqlite://{other_path}")
+        database_enabled=True,
+        database_url=SecretStr(f"sqlite://{other_path}"),
+        auth_token_secret=SecretStr("local-test-secret-012345678901234567890123456789"),
     )
     first = create_example_app(migrated_database)
     second = create_example_app(other_settings)
@@ -123,6 +131,7 @@ async def test_readiness_times_out_and_database_is_closed(monkeypatch: pytest.Mo
             database_enabled=True,
             database_url=SecretStr("sqlite://:memory:"),
             database_readiness_timeout=0.01,
+            auth_token_secret=SecretStr("local-test-secret-012345678901234567890123456789"),
         )
     )
     runtime = get_runtime(app)
@@ -160,6 +169,7 @@ async def test_startup_failure_is_actionable_without_leaking_url(tmp_path: Path)
     settings = Settings(
         database_enabled=True,
         database_url=SecretStr(f"sqlite://{tmp_path / 'private-directory' / 'db.sqlite3'}"),
+        auth_token_secret=SecretStr("local-test-secret-012345678901234567890123456789"),
     )
     app = create_app(settings)
     with pytest.raises(RuntimeError, match="Database startup failed") as info:

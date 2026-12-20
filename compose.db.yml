@@ -6,6 +6,27 @@ services:
     environment:
       DATABASE_ENABLED: "true"
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL for Compose PostgreSQL}
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Set a random AUTH_TOKEN_SECRET in .env}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+      start_period: 15s
+  migrate:
+    build:
+      context: .
+      args:
+        INSTALL_DB: "true"
+    command: ["tortoise", "-c", "app.modules.clinic.migration_config.TORTOISE_ORM", "migrate"]
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_ENABLED: "true"
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL for Compose PostgreSQL}
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Set a random AUTH_TOKEN_SECRET in .env}
     depends_on:
       postgres:
         condition: service_healthy

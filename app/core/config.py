@@ -3,6 +3,7 @@
 import re
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,7 +23,7 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    app_name: str = "fastapi-boilerplate"
+    app_name: str = "Hakim Bashi Clinic API"
     app_version: str = "0.1.0"
     app_env: Literal["development", "testing", "staging", "production"] = "development"
     app_debug: bool = False
@@ -43,6 +44,15 @@ class Settings(BaseSettings):
     database_url: SecretStr | None = None
     database_startup_timeout: Annotated[float, Field(gt=0, allow_inf_nan=False)] = 10.0
     database_readiness_timeout: Annotated[float, Field(gt=0, allow_inf_nan=False)] = 2.0
+
+    clinic_timezone: str = "Asia/Tehran"
+    auth_token_secret: SecretStr | None = None
+    access_token_minutes: Annotated[int, Field(ge=1, le=60)] = 15
+    refresh_token_days: Annotated[int, Field(ge=1, le=90)] = 30
+    password_reset_otp_minutes: Annotated[int, Field(ge=1, le=30)] = 5
+    sms_mode: Literal["mock", "webhook"] = "mock"
+    sms_webhook_url: str | None = None
+    sms_api_token: SecretStr | None = None
 
     @field_validator("api_prefix")
     @classmethod
@@ -73,6 +83,20 @@ class Settings(BaseSettings):
             raise ValueError(
                 "DATABASE_URL must be a valid postgres://, postgresql:// or sqlite:// URL"
             )
+        try:
+            ZoneInfo(self.clinic_timezone)
+        except (ValueError, ZoneInfoNotFoundError):
+            raise ValueError("CLINIC_TIMEZONE must be a valid IANA timezone") from None
+        if self.database_enabled and (
+            self.auth_token_secret is None or len(self.auth_token_secret.get_secret_value()) < 32
+        ):
+            raise ValueError(
+                "AUTH_TOKEN_SECRET must contain at least 32 characters when DB is enabled"
+            )
+        if self.sms_mode == "webhook" and (
+            self.sms_webhook_url is None or self.sms_api_token is None
+        ):
+            raise ValueError("SMS_WEBHOOK_URL and SMS_API_TOKEN are required for webhook SMS")
         return self
 
 

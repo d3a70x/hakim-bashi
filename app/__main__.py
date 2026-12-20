@@ -2,15 +2,13 @@
 
 import uvicorn
 
-from app.core.config import Settings
-from app.factory import create_app
+from app.main import app, settings
 
 
 def main() -> None:
     """Run Uvicorn with the application settings and its own request logging."""
-    settings = Settings()
     uvicorn.run(
-        create_app(settings),
+        app,
         host=settings.app_host,
         port=settings.app_port,
         access_log=False,

@@ -31,7 +31,11 @@ async def main():
             response = await client.get('/ready')
             assert response.status_code == 200, response.text
     assert not any(name.split('.')[0] == 'tortoise' for name in sys.modules)
-    settings = Settings(database_enabled=True, database_url=SecretStr('sqlite://:memory:'))
+    settings = Settings(
+        database_enabled=True,
+        database_url=SecretStr('sqlite://:memory:'),
+        auth_token_secret=SecretStr('local-test-secret-012345678901234567890123456789'),
+    )
     try:
         async with LifespanManager(create_app(settings)):
             raise AssertionError('The database-enabled app started without the extra')

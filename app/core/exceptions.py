@@ -29,3 +29,21 @@ class BusinessRuleError(ApplicationError):
     """The request violates a business rule."""
 
     code = "BUSINESS_RULE_VIOLATION"
+
+
+class AuthenticationError(ApplicationError):
+    """The supplied credentials or token are invalid."""
+
+    code = "UNAUTHENTICATED"
+
+
+class AuthorizationError(ApplicationError):
+    """The actor is not allowed to perform this operation."""
+
+    code = "FORBIDDEN"
+
+
+class RateLimitError(ApplicationError):
+    """The caller exceeded an authentication or notification rate limit."""
+
+    code = "RATE_LIMITED"

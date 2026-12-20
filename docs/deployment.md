@@ -3,8 +3,8 @@
 Build and run the default image with Docker or Compose:
 
 ```bash
-docker build -t fastapi-boilerplate .
-docker run --rm -p 127.0.0.1:8000:8000 fastapi-boilerplate
+docker build -t hakim-bashi-api .
+docker run --rm -p 127.0.0.1:8000:8000 hakim-bashi-api
 ```
 
 ```bash
@@ -17,19 +17,20 @@ The image uses a non-root user and installs locked runtime dependencies. The sta
 
 ## Optional PostgreSQL
 
-Use the Compose override to build with `INSTALL_DB=true` and start PostgreSQL on the private Compose network. Set the application URL and the matching database credentials before bringing up the stack. For a fresh local volume:
+Use the Compose override to build with `INSTALL_DB=true` and start PostgreSQL on the private Compose network. Set the application URL, a 32-character-or-longer random `AUTH_TOKEN_SECRET`, and matching database credentials before bringing up the stack. For a fresh local volume:
 
 ```bash
 export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 export DATABASE_URL="postgres://app:${POSTGRES_PASSWORD}@postgres:5432/app"
+export AUTH_TOKEN_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
 docker compose -f compose.yml -f compose.db.yml up --build -d --wait
 curl -fsS http://127.0.0.1:8000/ready
 docker compose -f compose.yml -f compose.db.yml down
 ```
 
-The `postgres-data` volume persists across ordinary shutdowns. Keep using the credentials chosen when the database was initialized, or rotate them through PostgreSQL. You can override `POSTGRES_USER` and `POSTGRES_DB` and must match the application URL. The app waits for PostgreSQL’s health check and verifies its own connectivity during startup. The database host port stays private to the Compose network. [Compose startup ordering](https://docs.docker.com/compose/how-tos/startup-order/)
+The `migrate` service applies the reviewed clinic migrations after PostgreSQL is healthy and before the app starts. The `postgres-data` volume persists across ordinary shutdowns. Keep using the credentials chosen when the database was initialized, or rotate them through PostgreSQL. You can override `POSTGRES_USER` and `POSTGRES_DB` and must match the application URL. The database host port stays private to the Compose network. [Compose startup ordering](https://docs.docker.com/compose/how-tos/startup-order/)
 
-For an externally managed database, use `docker build --build-arg INSTALL_DB=true -t fastapi-boilerplate:db .` and inject `DATABASE_ENABLED=true` and `DATABASE_URL` at runtime. The production image copies `app/`. Adopt desired examples into that package before building an application image.
+For an externally managed database, use `docker build --build-arg INSTALL_DB=true -t hakim-bashi-api:db .` and inject `DATABASE_ENABLED=true`, `DATABASE_URL`, and `AUTH_TOKEN_SECRET` at runtime. Create the first super administrator interactively with `python -m app.cli create-admin --username admin`. The fictional development seed command refuses to run outside development/testing.
 
 ## Production operation
 

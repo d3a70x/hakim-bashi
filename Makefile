@@ -33,7 +33,7 @@ check: test
 	uv run --no-sync pytest -m "not base"
 
 docker-build:
-	docker build -t fastapi-boilerplate .
+	docker build -t hakim-bashi-api .
 
 docker-up:
 	docker compose up --build -d

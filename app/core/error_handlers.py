@@ -14,7 +14,15 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, HTTPExceptionHandler, Message, Receive, Scope, Send
 
-from app.core.exceptions import ApplicationError, BusinessRuleError, ConflictError, NotFoundError
+from app.core.exceptions import (
+    ApplicationError,
+    AuthenticationError,
+    AuthorizationError,
+    BusinessRuleError,
+    ConflictError,
+    NotFoundError,
+    RateLimitError,
+)
 
 PROBLEM_MEDIA_TYPE = "application/problem+json"
 
@@ -22,6 +30,9 @@ _APPLICATION_STATUS: dict[type[ApplicationError], int] = {
     NotFoundError: 404,
     ConflictError: 409,
     BusinessRuleError: 422,
+    AuthenticationError: 401,
+    AuthorizationError: 403,
+    RateLimitError: 429,
 }
 
 

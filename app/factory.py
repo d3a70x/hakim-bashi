@@ -30,7 +30,7 @@ def create_app(
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
-        description="A modular API with operational probes.",
+        description="Clinic operations, patient services, and operational probes.",
         debug=settings.app_debug,
         docs_url="/docs" if settings.docs_enabled else None,
         redoc_url="/redoc" if settings.docs_enabled else None,
