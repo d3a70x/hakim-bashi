@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Python 3.12 / ${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: base
+            sync-args: ""
+            marker: "not db"
+          - mode: db
+            sync-args: "--extra db"
+            marker: "not base"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.14"
+          require-checksums: true
+          enable-cache: true
+          cache-suffix: ${{ matrix.mode }}
+      - name: Validate lockfile
+        run: uv lock --check
+      - name: Install dependencies
+        run: uv sync --locked ${{ matrix.sync-args }}
+      - name: Lint
+        run: uv run --no-sync ruff check .
+      - name: Check formatting
+        run: uv run --no-sync ruff format --check .
+      - name: Type check core and examples
+        if: matrix.mode == 'db'
+        run: uv run --no-sync pyright
+      - name: Run unit and integration tests
+        run: uv run --no-sync pytest -m "${{ matrix.marker }}"

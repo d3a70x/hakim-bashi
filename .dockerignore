@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!app/
+!app/**
+**/.*
+**/__pycache__/
+**/*.py[cod]
+**/*.pem
+**/*.key
+**/*.sqlite*
+**/*.db*

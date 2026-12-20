@@ -1,0 +1,55 @@
+[project]
+name = "fastapi-boilerplate"
+version = "0.1.0"
+description = "A modular FastAPI application template with opt-in persistence."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.137.2,<1",
+    "pydantic>=2.12,<3",
+    "pydantic-settings>=2.12,<3",
+    "uvicorn>=0.41,<1",
+]
+
+[project.optional-dependencies]
+db = ["tortoise-orm[asyncpg]>=1.1.9,<1.2"]
+
+[dependency-groups]
+dev = [
+    "asgi-lifespan>=2.1,<3",
+    "httpx>=0.28,<1",
+    "pyright>=1.1.400,<2",
+    "pytest>=9,<10",
+    "pytest-asyncio>=1.3,<2",
+    "ruff>=0.14,<1",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP", "ASYNC", "RUF"]
+
+[tool.pyright]
+include = ["app", "examples", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+reportUnnecessaryCast = "error"
+reportUnusedImport = "error"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--strict-markers -ra"
+markers = [
+    "db: exercises the optional database integration",
+    "base: verifies operation in an environment without database packages",
+]
