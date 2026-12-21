@@ -99,6 +99,14 @@ docker compose exec app python -m app.cli seed-demo
 
 Compose starts PostgreSQL, applies migrations, and then starts the API. Open [Swagger UI](http://127.0.0.1:8000/docs) when `DOCS_ENABLED=true`. The OpenAPI schema is at [`/openapi.json`](http://127.0.0.1:8000/openapi.json). For local development, keep `SMS_MODE=mock`. Supply webhook credentials outside source control. Run `python -m app.cli send-reminders` from a scheduler to send due reminders.
 
+### Clinic web interface
+
+Open [the clinic homepage](http://127.0.0.1:8000/), [patient sign-in](http://127.0.0.1:8000/login), or [staff sign-in](http://127.0.0.1:8000/admin/login). The Persian interface is served by FastAPI from `app/ui/` and uses the same origin and configured API prefix as the backend. No frontend build step is required.
+
+To try booking on a fresh instance, create the first administrator with the CLI above. In the staff UI, create a doctor under Clinic Settings, add working hours under Work Schedule, then approve a patient registration and connect it to a medical record. Patients can then choose available slots on the Jalali calendar and view their visits, prescriptions, and invoices.
+
+Run the frontend client checks with `node --test tests/frontend/*.test.mjs` (Node.js 22). The database integration tests also verify the served HTML, static assets, and the API routes used by the interface.
+
 Run the server against an existing PostgreSQL instance with `uv sync --locked --extra db`, `DATABASE_ENABLED=true`, a valid `DATABASE_URL`, and a random `AUTH_TOKEN_SECRET`. Apply migrations with:
 
 ```bash

@@ -34,6 +34,7 @@ Staff can create and search records with `POST /patients`, `GET /patients?search
 | POST/GET | `/appointments/schedule` | Create/list recurring or date-specific working periods |
 | DELETE | `/appointments/schedule/{period_id}` | Remove a working period |
 | GET | `/appointments/availability?doctor_id=1&start_date=1405-01-01&days=28&calendar=jalali` | List bookable slots |
+| GET | `/appointments/doctors` | List the IDs and display names of active doctors |
 | POST | `/appointments` | Staff-created appointment |
 | POST | `/appointments/me` | Patient booking for the linked record |
 | GET | `/appointments` | Filtered and paginated appointment list |
@@ -47,13 +48,13 @@ Staff can create and search records with `POST /patients`, `GET /patients?search
 | GET | `/appointments/schedule/close-day/conflicts` | Review appointments affected by closure |
 | POST | `/appointments/schedule/close-day` | Close a day after explicitly resolving conflicts |
 
-Date query parameters accept Gregorian or Jalali input. Availability includes both `date_iso` and `date_jalali`; datetimes are timezone-aware UTC values. Weekly weekday numbering is Saturday=0 through Friday=6.
+Date query parameters accept Gregorian or Jalali input. Availability includes `date_iso`, `date_jalali`, and the availability state for each visit type (`AVAILABLE`, `FULL`, `CLOSED`, `UNAVAILABLE`, or `PAST`). Datetimes are timezone-aware and weekday numbering is Saturday=0 through Friday=6.
 
 ## Clinical visits and prescriptions
 
 Doctors can create/update draft examinations at `/examinations`, finalize them at `/examinations/{id}/finalize`, and amend finalized notes at `/examinations/{id}/amend`. `/examinations/me` returns only finalized patient-visible fields. Private notes remain in staff responses.
 
-Temperament templates are managed at `/temperament-templates`; problem categories at `/problem-categories`. Prescription workflows use `POST /prescriptions`, `/prescriptions/{id}/items`, `/prescriptions/{id}/finalize`, and `GET /prescriptions/{id}/pdf`. Patient routes expose only finalized, visible prescriptions and their PDF. Medication names, prices, and instructions are snapshotted into prescription items.
+Temperament templates are managed at `/temperament-templates` and problem categories at `/problem-categories`. Staff can list prescriptions for an authorized examination with `GET /prescriptions?examination_id={id}`. Prescription workflows use `POST /prescriptions`, `/prescriptions/{id}/items`, `/prescriptions/{id}/finalize`, and `GET /prescriptions/{id}/pdf`. Patient routes expose only finalized, visible prescriptions and their PDF. Medication names, prices, and instructions are snapshotted into prescription items.
 
 ## Pharmacy, invoices, and payments
 

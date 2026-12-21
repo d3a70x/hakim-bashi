@@ -106,6 +106,13 @@ class ClinicalRepository:
             .order_by("-created_at")
         )
 
+    async def examination_prescriptions(self, examination_id: int) -> list[Prescription]:
+        return (
+            await Prescription.filter(examination_id=examination_id)
+            .prefetch_related("items")
+            .order_by("-created_at")
+        )
+
     async def create_item(self, values: dict[str, Any]) -> PrescriptionItem:
         return await PrescriptionItem.create(**values)
 

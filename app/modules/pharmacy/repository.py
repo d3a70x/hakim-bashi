@@ -40,7 +40,7 @@ class PharmacyRepository:
     async def medication(self, medication_id: int, *, lock: bool = False):
         query = Medication.filter(id=medication_id).select_related("category")
         if lock:
-            return await query.select_for_update().first()
+            return await query.select_for_update(of=("medications",)).first()
         return await query.first()
 
     async def list_medications(self, search, category_id, low_stock, active, limit, offset):

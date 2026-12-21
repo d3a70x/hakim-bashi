@@ -89,7 +89,7 @@ async def create_record(
 async def list_records(
     service: PatientServiceDependency,
     _: Admin,
-    search: str | None = None,
+    search: str | None = Query(default=None, max_length=200),
     archived: bool = False,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
@@ -100,18 +100,6 @@ async def list_records(
     return PatientRecordPage(
         items=[patient_response(row) for row in rows], limit=limit, offset=offset, total=total
     )
-
-
-@router.get(
-    "/{record_id}",
-    tags=["Admin Patients", "User Profile"],
-    response_model=PatientRecordResponse,
-    responses=problem_documentation(403, 404),
-)
-async def get_record(
-    record_id: PatientID, service: PatientServiceDependency, actor: CurrentUser
-) -> PatientRecordResponse:
-    return patient_response(await service.get_record(record_id, actor))
 
 
 @router.put("/{record_id}", tags=["Admin Patients"], response_model=PatientRecordResponse)
@@ -183,7 +171,7 @@ async def list_accounts(
     service: PatientServiceDependency,
     _actor: Manager,
     status_filter: Annotated[AccountStatus | None, Query(alias="status")] = None,
-    search: str | None = None,
+    search: str | None = Query(default=None, max_length=200),
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ) -> list[AccountResponse]:
@@ -264,3 +252,15 @@ async def reactivate_account(
     return account_response(
         await service.change_account_status(account_id, AccountStatus.APPROVED, actor, None)
     )
+
+
+@router.get(
+    "/{record_id}",
+    tags=["Admin Patients", "User Profile"],
+    response_model=PatientRecordResponse,
+    responses=problem_documentation(403, 404),
+)
+async def get_record(
+    record_id: PatientID, service: PatientServiceDependency, actor: CurrentUser
+) -> PatientRecordResponse:
+    return patient_response(await service.get_record(record_id, actor))

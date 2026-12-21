@@ -40,6 +40,9 @@ class AppointmentService:
         self.sms = sms
         self.zone = ZoneInfo(settings.clinic_timezone)
 
+    async def bookable_doctors(self) -> list[UserRecord]:
+        return await self.repository.bookable_doctors()
+
     async def create_period(self, values: dict[str, Any]) -> SchedulePeriod:
         doctor_id = int(values["doctor_id"])
         async with self.transaction():
@@ -108,6 +111,7 @@ class AppointmentService:
         if await self.repository.doctor(doctor_id) is None:
             raise NotFoundError("Active doctor not found.")
         first_day = parse_calendar_date(start_date, calendar=calendar)
+        now = datetime.now(UTC)
         result: list[dict[str, Any]] = []
         for offset in range(days):
             day = first_day + timedelta(days=offset)
@@ -123,12 +127,13 @@ class AppointmentService:
                 TimeRange(localize(row.starts_at, self.zone), localize(row.ends_at, self.zone))
                 for row in blocks
             ]
-            occupied = blocked_ranges + [
+            occupied = [
                 TimeRange(localize(row.starts_at, self.zone), localize(row.ends_at, self.zone))
                 for row in busy
             ]
             periods = await self.repository.periods_for_day(doctor_id, day, iranian_weekday(day))
             slots = []
+            potential = set()
             for period in periods:
                 period_start = time.fromisoformat(period.starts_at)
                 period_end = time.fromisoformat(period.ends_at)
@@ -145,10 +150,13 @@ class AppointmentService:
                     period_end,
                     period.appointment_minutes,
                     breaks,
-                    occupied,
+                    blocked_ranges,
                     timezone=self.zone,
-                    now=datetime.now(UTC),
+                    now=now,
                 ):
+                    potential.add(period.visit_type)
+                    if any(item.overlaps(slot.start, slot.end) for item in occupied):
+                        continue
                     slots.append(
                         {
                             "starts_at": slot.start,
@@ -156,12 +164,29 @@ class AppointmentService:
                             "visit_type": period.visit_type,
                         }
                     )
+            available = {item["visit_type"] for item in slots}
+            past = day < now.astimezone(self.zone).date()
+            closed = any(item.start <= day_start and item.end >= day_end for item in blocked_ranges)
+            states = {}
+            for visit_type in VisitType:
+                if past:
+                    state = "PAST"
+                elif visit_type in available:
+                    state = "AVAILABLE"
+                elif visit_type in potential:
+                    state = "FULL"
+                elif closed:
+                    state = "CLOSED"
+                else:
+                    state = "UNAVAILABLE"
+                states[visit_type.value] = state
             result.append(
                 {
                     "date_iso": day.isoformat(),
                     "date_jalali": jalali_date(day),
                     "weekday": iranian_weekday(day),
                     "slots": slots,
+                    "states": states,
                 }
             )
         return result

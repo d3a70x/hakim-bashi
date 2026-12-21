@@ -14,6 +14,7 @@ if settings.database_enabled:
     from app.modules.clinical.router import router as clinical_router
     from app.modules.patients.router import router as patients_router
     from app.modules.pharmacy.router import router as pharmacy_router
+    from app.ui import mount_clinic_ui
 
     app = create_app(
         settings,
@@ -28,6 +29,7 @@ if settings.database_enabled:
         ),
         database_apps=CLINIC_DATABASE_APPS,
     )
+    mount_clinic_ui(app, settings)
     app.openapi_tags = [
         {"name": "Admin Auth"},
         {"name": "Admin Dashboard"},

@@ -17,6 +17,7 @@ from app.modules.appointments.schemas import (
     AvailabilityResponse,
     AvailabilitySlot,
     AvailableDay,
+    BookableDoctor,
     CloseDayConflicts,
     CloseDayRequest,
     PatientAppointmentWrite,
@@ -35,6 +36,14 @@ ReceptionOrAdmin = Annotated[
     UserRecord, Depends(require_roles(Role.SUPER_ADMIN, Role.DOCTOR, Role.RECEPTIONIST))
 ]
 Manager = Annotated[UserRecord, Depends(require_roles(Role.SUPER_ADMIN, Role.DOCTOR))]
+
+
+@router.get("/doctors", tags=["User Appointments", "Admin Appointments"])
+async def bookable_doctors(service: AppointmentServiceDependency) -> list[BookableDoctor]:
+    return [
+        BookableDoctor(id=doctor.id, name=f"{doctor.first_name} {doctor.last_name}")
+        for doctor in await service.bookable_doctors()
+    ]
 
 
 def period_response(row: SchedulePeriod) -> SchedulePeriodResponse:
@@ -120,6 +129,7 @@ async def availability(
                 date_jalali=str(row["date_jalali"]),
                 weekday=int(row["weekday"]),
                 slots=[AvailabilitySlot.model_validate(slot) for slot in row["slots"]],
+                states=row["states"],
             )
             for row in rows
         ],

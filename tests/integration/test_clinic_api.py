@@ -29,8 +29,9 @@ def clinic_app(settings: Settings):
     from app.modules.clinical.router import router as clinical_router
     from app.modules.patients.router import router as patients_router
     from app.modules.pharmacy.router import router as pharmacy_router
+    from app.ui import mount_clinic_ui
 
-    return create_app(
+    app = create_app(
         settings,
         api_routers=(
             auth_router,
@@ -43,6 +44,8 @@ def clinic_app(settings: Settings):
         ),
         database_apps=CLINIC_DATABASE_APPS,
     )
+    mount_clinic_ui(app, settings)
+    return app
 
 
 @pytest.fixture
@@ -107,6 +110,8 @@ async def test_patient_registration_approval_and_record_ownership(
         )
         assert admin_response.status_code == 200, admin_response.text
         admin_headers = {"Authorization": f"Bearer {admin_response.json()['access_token']}"}
+        accounts = await client.get("/api/v1/patients/accounts", headers=admin_headers)
+        assert accounts.status_code == 200, accounts.text
 
         registration = await client.post(
             "/api/v1/auth/patients/register",
@@ -146,6 +151,10 @@ async def test_patient_registration_approval_and_record_ownership(
         assert record.status_code == 201, record.text
         assert record.json()["birth_date"] == "2026-03-21"
         assert record.json()["birth_date_jalali"] == "1405-01-01"
+        found = await client.get(
+            "/api/v1/patients", params={"search": "بیمار آزمایشی"}, headers=admin_headers
+        )
+        assert [item["id"] for item in found.json()["items"]] == [record.json()["id"]]
         linked = await client.post(
             f"/api/v1/patients/{record.json()['id']}/link-account",
             headers=admin_headers,
@@ -372,6 +381,19 @@ async def test_clinic_openapi_and_health_probes(
         assert "/api/v1/appointments/availability" in schema["paths"]
         assert (await client.get("/health")).status_code == 200
         assert (await client.get("/ready")).status_code == 200
+        for path in ("/", "/login", "/register", "/admin/login"):
+            page = await client.get(path)
+            assert page.status_code == 200
+            assert all(
+                attr in page.text for attr in ('lang="fa"', 'dir="rtl"', 'data-api="/api/v1"')
+            )
+            assert "frame-ancestors 'none'" in page.headers["Content-Security-Policy"]
+        script = await client.get("/clinic-assets/main.mjs")
+        assert script.status_code == 200
+        assert "javascript" in script.headers["Content-Type"]
+        font = await client.get("/clinic-assets/IBMPlexSansArabic-Regular.ttf")
+        assert font.status_code == 200
+        assert font.headers["Content-Type"] == "font/ttf"
 
 
 @pytest.mark.asyncio
@@ -398,6 +420,9 @@ async def test_jalali_availability_booking_and_day_closure(
         )
         assert doctor_response.status_code == 201, doctor_response.text
         doctor_id = doctor_response.json()["id"]
+        doctors = await client.get("/api/v1/appointments/doctors")
+        assert doctors.status_code == 200
+        assert doctors.json() == [{"id": doctor_id, "name": "پزشک آزمایشی"}]
         record = await client.post(
             "/api/v1/patients",
             headers=headers,
@@ -428,6 +453,10 @@ async def test_jalali_availability_booking_and_day_closure(
         assert availability.status_code == 200, availability.text
         assert availability.json()["days"][0]["date_iso"] == day.isoformat()
         assert len(availability.json()["days"][0]["slots"]) == 2
+        assert availability.json()["days"][0]["states"] == {
+            "IN_PERSON": "AVAILABLE",
+            "TELEPHONE": "UNAVAILABLE",
+        }
 
         starts_at = datetime.combine(day, time(9), zone).isoformat()
         booking_body = {
@@ -440,6 +469,20 @@ async def test_jalali_availability_booking_and_day_closure(
         assert booked.status_code == 201, booked.text
         duplicate = await client.post("/api/v1/appointments", headers=headers, json=booking_body)
         assert duplicate.status_code == 409
+        second = await client.post(
+            "/api/v1/appointments",
+            headers=headers,
+            json={
+                **booking_body,
+                "starts_at": datetime.combine(day, time(9, 30), zone).isoformat(),
+            },
+        )
+        assert second.status_code == 201, second.text
+        full = await client.get(
+            "/api/v1/appointments/availability",
+            params={"doctor_id": doctor_id, "start_date": jalali, "days": 1},
+        )
+        assert full.json()["days"][0]["states"]["IN_PERSON"] == "FULL"
 
         conflicts = await client.get(
             "/api/v1/appointments/schedule/close-day/conflicts",
@@ -448,7 +491,7 @@ async def test_jalali_availability_booking_and_day_closure(
         )
         assert conflicts.status_code == 200
         appointment_ids = [item["id"] for item in conflicts.json()["appointments"]]
-        assert appointment_ids == [booked.json()["id"]]
+        assert set(appointment_ids) == {booked.json()["id"], second.json()["id"]}
         close_payload = {
             "doctor_id": doctor_id,
             "date": jalali,
@@ -464,6 +507,11 @@ async def test_jalali_availability_booking_and_day_closure(
             "/api/v1/appointments/schedule/close-day", headers=headers, json=close_payload
         )
         assert closed.status_code == 204
+        unavailable = await client.get(
+            "/api/v1/appointments/availability",
+            params={"doctor_id": doctor_id, "start_date": jalali, "days": 1},
+        )
+        assert unavailable.json()["days"][0]["states"]["IN_PERSON"] == "CLOSED"
 
 
 @pytest.mark.asyncio
@@ -695,6 +743,13 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
         )
         assert item.status_code == 201, item.text
         assert item.json()["timing"] == "پس از غذا"
+        examination_prescriptions = await client.get(
+            "/api/v1/prescriptions",
+            params={"examination_id": exam.json()["id"]},
+            headers=doctor_headers,
+        )
+        assert examination_prescriptions.status_code == 200
+        assert examination_prescriptions.json()[0]["id"] == prescription.json()["id"]
         finalized_prescription = await client.post(
             f"/api/v1/prescriptions/{prescription.json()['id']}/finalize",
             headers=doctor_headers,

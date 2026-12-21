@@ -2,6 +2,19 @@
 
 Date: 2026-12-21
 
+## Frontend validation
+
+The Persian clinic frontend was built and run with Docker Compose against PostgreSQL. `make check` passed (31 base tests and 42 database/common tests), along with six Node tests in `tests/frontend/`. Ruff, formatting, the lockfile check, and Pyright passed.
+
+A separate Compose database held fictional test data for the browser checks. The verified workflows were:
+
+- Patient registration, approval, medical record creation, full name search, account linking, and sign-in.
+- Booking from the 28-day Jalali calendar, rescheduling, cancellation, staff confirmation, and check-in. PostgreSQL and the calendar showed distinct states for a full day and a closed day.
+- Draft and final examination, prescription defaults, invoice creation, a recorded test payment, and dispensing. Dispensing reduced stock from ten units to nine.
+- Patient visit visibility without private notes, prescription and invoice PDF downloads, saved notification preferences, inline mobile validation, and logout.
+
+The homepage was checked in RTL at 1,280 CSS pixels. The booking calendar and mobile navigation were checked at 838 CSS pixels with 28 day cells and no document overflow. The browser viewport override did not reach a 360 CSS pixel width. Live SMS delivery was outside this browser run.
+
 ## Automated checks
 
 `PATH=/tmp/hakim-bashi-tools/bin:$PATH make check` completed successfully.

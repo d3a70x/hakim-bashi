@@ -16,6 +16,11 @@ from app.modules.auth.models import UserRecord
 
 
 class AppointmentRepository:
+    async def bookable_doctors(self) -> list[UserRecord]:
+        return await UserRecord.filter(role="DOCTOR", active=True, status="APPROVED").order_by(
+            "last_name", "first_name", "id"
+        )
+
     async def doctor(self, doctor_id: int, *, lock: bool = False) -> UserRecord | None:
         query = UserRecord.filter(id=doctor_id, role="DOCTOR", active=True, status="APPROVED")
         if lock:
@@ -112,7 +117,11 @@ class AppointmentRepository:
 
     async def get(self, appointment_id: int, *, lock: bool = False) -> Appointment | None:
         query = Appointment.filter(id=appointment_id).select_related("patient", "doctor")
-        return await query.select_for_update().first() if lock else await query.first()
+        return (
+            await query.select_for_update(of=("appointments",)).first()
+            if lock
+            else await query.first()
+        )
 
     async def list(
         self,

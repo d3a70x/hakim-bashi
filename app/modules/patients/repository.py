@@ -22,7 +22,7 @@ class PatientRepository:
         return record
 
     async def get(self, record_id: int, *, lock: bool = False) -> MedicalRecord | None:
-        query = MedicalRecord.filter(id=record_id, archived_at=None).select_related("account")
+        query = MedicalRecord.filter(id=record_id, archived_at=None)
         return await query.select_for_update().first() if lock else await query.first()
 
     async def get_any(self, record_id: int) -> MedicalRecord | None:
@@ -33,12 +33,12 @@ class PatientRepository:
     ) -> tuple[list[MedicalRecord], int]:
         query = MedicalRecord.all().select_related("account")
         query = query.filter(archived_at__isnull=not archived)
-        if search:
+        for term in (search or "").split():
             query = query.filter(
-                Q(first_name__icontains=search)
-                | Q(last_name__icontains=search)
-                | Q(mobile__icontains=search)
-                | Q(record_number__icontains=search)
+                Q(first_name__icontains=term)
+                | Q(last_name__icontains=term)
+                | Q(mobile__icontains=term)
+                | Q(record_number__icontains=term)
             )
         total = await query.count()
         rows = await query.order_by("-created_at").offset(offset).limit(limit)
@@ -98,15 +98,12 @@ class PatientRepository:
         query = UserRecord.filter(role=Role.PATIENT).select_related("medical_record")
         if status:
             query = query.filter(status=status)
-        if search:
-            record_account_ids = await MedicalRecord.filter(
-                record_number__icontains=search
-            ).values_list("account_id", flat=True)
+        for term in (search or "").split():
             query = query.filter(
-                Q(first_name__icontains=search)
-                | Q(last_name__icontains=search)
-                | Q(mobile__icontains=search)
-                | Q(id__in=record_account_ids)
+                Q(first_name__icontains=term)
+                | Q(last_name__icontains=term)
+                | Q(mobile__icontains=term)
+                | Q(medical_record__record_number__icontains=term)
             )
         total = await query.count()
         rows = await query.order_by("-created_at").offset(offset).limit(limit)

@@ -14,7 +14,7 @@ class BillingRepository:
             .prefetch_related("items")
         )
         if lock:
-            return await query.select_for_update().first()
+            return await query.select_for_update(of=("prescriptions",)).first()
         return await query.first()
 
     async def invoice_for_prescription(self, prescription_id: int):
@@ -33,7 +33,7 @@ class BillingRepository:
             .prefetch_related("items", "payments")
         )
         if lock:
-            return await query.select_for_update().first()
+            return await query.select_for_update(of=("invoices",)).first()
         return await query.first()
 
     async def list_invoices(

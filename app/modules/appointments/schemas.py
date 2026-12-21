@@ -74,11 +74,17 @@ class AvailabilitySlot(BaseModel):
     visit_type: VisitType
 
 
+class BookableDoctor(BaseModel):
+    id: int
+    name: str
+
+
 class AvailableDay(BaseModel):
     date_iso: str
     date_jalali: str
     weekday: int
     slots: list[AvailabilitySlot]
+    states: dict[VisitType, Literal["AVAILABLE", "FULL", "CLOSED", "UNAVAILABLE", "PAST"]]
 
 
 class AvailabilityResponse(BaseModel):

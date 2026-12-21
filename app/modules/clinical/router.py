@@ -366,6 +366,20 @@ async def create_prescription(
 
 
 @router.get(
+    "/prescriptions", tags=["Admin Prescriptions"], response_model=list[PrescriptionResponse]
+)
+async def examination_prescriptions(
+    service: ClinicalServiceDependency,
+    actor: Doctor,
+    examination_id: int = Query(gt=0),
+) -> list[PrescriptionResponse]:
+    return [
+        prescription_response(row)
+        for row in await service.examination_prescriptions(examination_id, actor)
+    ]
+
+
+@router.get(
     "/prescriptions/me",
     tags=["User Prescriptions"],
     response_model=list[PatientPrescriptionResponse],

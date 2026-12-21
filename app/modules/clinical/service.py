@@ -292,6 +292,10 @@ class ClinicalService:
             return []
         return await self.repository.patient_prescriptions(record.id)
 
+    async def examination_prescriptions(self, examination_id: int, actor: UserRecord):
+        await self.examination(examination_id, actor)
+        return await self.repository.examination_prescriptions(examination_id)
+
     async def patient_prescription(self, account_id: int, prescription_id: int) -> Prescription:
         record = await MedicalRecord.get_or_none(account_id=account_id, archived_at=None)
         row = await self.repository.prescription(prescription_id)

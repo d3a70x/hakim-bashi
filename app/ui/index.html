@@ -1,0 +1,32 @@
+<!doctype html>
+<html
+    lang="fa"
+    dir="rtl"
+    data-api="{{API_PREFIX}}"
+    data-zone="{{CLINIC_TIMEZONE}}"
+>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#273b28" />
+        <meta
+            name="description"
+            content="رزرو نوبت و دسترسی به خدمات مطب طب سنتی حکیم باشی"
+        />
+        <title>حکیم‌باشی | مطب طب سنتی</title>
+        <link rel="icon" href="/clinic-assets/icon.svg" type="image/svg+xml" />
+        <link rel="stylesheet" href="/clinic-assets/style.css" />
+        <script type="module" src="/clinic-assets/main.mjs"></script>
+    </head>
+    <body>
+        <a class="skip" href="#content">رفتن به محتوای اصلی</a>
+        <div id="app"></div>
+        <div id="notice" role="status" aria-live="polite"></div>
+        <dialog id="modal" aria-labelledby="modal-title">
+            <div id="modal-content"></div>
+        </dialog>
+        <noscript
+            >برای استفاده از پنل، جاوااسکریپت مرورگر را فعال کنید.</noscript
+        >
+    </body>
+</html>
