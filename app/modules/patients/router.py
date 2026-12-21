@@ -102,6 +102,19 @@ async def list_records(
     )
 
 
+@router.get("/accounts", tags=["Admin Patient Accounts"], response_model=list[AccountResponse])
+async def list_accounts(
+    service: PatientServiceDependency,
+    _actor: Manager,
+    status_filter: Annotated[AccountStatus | None, Query(alias="status")] = None,
+    search: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+) -> list[AccountResponse]:
+    rows, _ = await service.list_accounts(status_filter, search, limit, offset)
+    return [account_response(row, getattr(row, "medical_record", None)) for row in rows]
+
+
 @router.get(
     "/{record_id}",
     tags=["Admin Patients", "User Profile"],
@@ -176,19 +189,6 @@ async def update_own_preferences(
 ) -> PatientNotificationPreferenceResponse:
     row = await service.update_preferences(actor, payload.model_dump())
     return PatientNotificationPreferenceResponse.model_validate(row)
-
-
-@router.get("/accounts", tags=["Admin Patient Accounts"], response_model=list[AccountResponse])
-async def list_accounts(
-    service: PatientServiceDependency,
-    _actor: Manager,
-    status_filter: Annotated[AccountStatus | None, Query(alias="status")] = None,
-    search: str | None = None,
-    limit: Annotated[int, Query(ge=1, le=100)] = 20,
-    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
-) -> list[AccountResponse]:
-    rows, _ = await service.list_accounts(status_filter, search, limit, offset)
-    return [account_response(row, getattr(row, "medical_record", None)) for row in rows]
 
 
 @router.get(

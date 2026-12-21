@@ -42,7 +42,11 @@ class AuthRepository:
         self, token_hash: str, *, lock: bool = False
     ) -> RefreshSession | None:
         query = RefreshSession.filter(token_hash=token_hash).select_related("user")
-        return await query.select_for_update().first() if lock else await query.first()
+        return (
+            await query.select_for_update(of=(RefreshSession._meta.db_table,)).first()
+            if lock
+            else await query.first()
+        )
 
     async def revoke_sessions(self, user_id: int) -> None:
         await RefreshSession.filter(user_id=user_id, revoked_at=None).update(

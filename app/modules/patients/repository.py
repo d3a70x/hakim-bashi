@@ -23,7 +23,11 @@ class PatientRepository:
 
     async def get(self, record_id: int, *, lock: bool = False) -> MedicalRecord | None:
         query = MedicalRecord.filter(id=record_id, archived_at=None).select_related("account")
-        return await query.select_for_update().first() if lock else await query.first()
+        return (
+            await query.select_for_update(of=(MedicalRecord._meta.db_table,)).first()
+            if lock
+            else await query.first()
+        )
 
     async def get_any(self, record_id: int) -> MedicalRecord | None:
         return await MedicalRecord.get_or_none(id=record_id).select_related("account")

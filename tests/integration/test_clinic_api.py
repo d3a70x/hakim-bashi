@@ -128,6 +128,14 @@ async def test_patient_registration_approval_and_record_ownership(
         )
         assert rejected_login.status_code == 401
 
+        pending_accounts = await client.get(
+            "/api/v1/patients/accounts",
+            params={"status": "PENDING"},
+            headers=admin_headers,
+        )
+        assert pending_accounts.status_code == 200, pending_accounts.text
+        assert account_id in {account["id"] for account in pending_accounts.json()}
+
         approved = await client.post(
             f"/api/v1/patients/accounts/{account_id}/approve", headers=admin_headers
         )

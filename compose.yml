@@ -5,11 +5,33 @@ x-clinic-environment: &clinic-environment
   AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Set a random AUTH_TOKEN_SECRET in .env}
 
 services:
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        FRONTEND_NODE_IMAGE: ${FRONTEND_NODE_IMAGE:-node:24-alpine}
+        FRONTEND_NGINX_IMAGE: ${FRONTEND_NGINX_IMAGE:-nginx:1.28-alpine}
+    environment:
+      API_PREFIX: ${API_PREFIX:-/api/v1}
+      CLINIC_TIMEZONE: ${CLINIC_TIMEZONE:-Asia/Tehran}
+      FRONTEND_DOCTOR_IDS: ${FRONTEND_DOCTOR_IDS:-}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/frontend-health"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
   app:
     build: &clinic-build
       context: .
       args:
         INSTALL_DB: "true"
+        UV_IMAGE: ${UV_IMAGE:-ghcr.io/astral-sh/uv:0.13.14}
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim-bookworm}
     env_file:
       - path: .env
         required: false
@@ -17,6 +39,8 @@ services:
       <<: *clinic-environment
       APP_HOST: 0.0.0.0
       APP_PORT: "8000"
+      API_PREFIX: ${API_PREFIX:-/api/v1}
+      CLINIC_TIMEZONE: ${CLINIC_TIMEZONE:-Asia/Tehran}
       DOCS_ENABLED: ${DOCS_ENABLED:-false}
       LOG_FORMAT: ${LOG_FORMAT:-json}
     ports:
