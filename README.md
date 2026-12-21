@@ -99,9 +99,9 @@ docker compose exec app python -m app.cli seed-demo
 
 Compose starts PostgreSQL, applies migrations, and then starts the API. Open [Swagger UI](http://127.0.0.1:8000/docs) when `DOCS_ENABLED=true`. The OpenAPI schema is at [`/openapi.json`](http://127.0.0.1:8000/openapi.json). For local development, keep `SMS_MODE=mock`. Supply webhook credentials outside source control. Run `python -m app.cli send-reminders` from a scheduler to send due reminders.
 
-### Clinic web interface
+### Bundled clinic web interface
 
-Open [the clinic homepage](http://127.0.0.1:8000/), [patient sign-in](http://127.0.0.1:8000/login), or [staff sign-in](http://127.0.0.1:8000/admin/login). The Persian interface is served by FastAPI from `app/ui/` and uses the same origin and configured API prefix as the backend. No frontend build step is required.
+Open [the clinic homepage](http://127.0.0.1:8000/), [patient sign-in](http://127.0.0.1:8000/login), or [staff sign-in](http://127.0.0.1:8000/admin/login). FastAPI serves this Persian interface from `app/ui/` without a build step. The same Compose stack also serves the [React frontend](http://127.0.0.1:8080/) through Nginx. Both interfaces use the same API and PostgreSQL database.
 
 To try booking on a fresh instance, create the first administrator with the CLI above. In the staff UI, create a doctor under Clinic Settings, add working hours under Work Schedule, then approve a patient registration and connect it to a medical record. Patients can then choose available slots on the Jalali calendar and view their visits, prescriptions, and invoices.
 
@@ -147,3 +147,47 @@ Enable **Template repository** in the source repository’s GitHub settings. In 
 4. Choose a software license before offering the code for unrestricted public reuse.
 
 [Architecture](docs/architecture.md) · [Conventions](docs/conventions.md) · [Configuration](docs/configuration.md) · [Database](docs/database.md) · [Testing](docs/testing.md) · [Deployment](docs/deployment.md) · [Extending](docs/extending.md) · [Module guide](docs/module-guide.md) · [Decisions](docs/decisions/)
+
+## Persian React frontend
+
+The frontend lives in `frontend/` and includes separate staff and patient layouts. It uses React, strict TypeScript, Vite, Tailwind, React Router, TanStack Query and locally bundled Vazirmatn. See [the API integration guide](API_INTEGRATION.md), [backend gaps](BACKEND_API_GAPS.md) and [frontend verification report](FRONTEND_TEST_REPORT.md).
+
+### Run the complete stack
+
+Configure database credentials and the token secret as described above, then run:
+
+```bash
+docker compose up --build -d --wait
+docker compose exec app python -m app.cli create-admin --username admin
+```
+
+Open [the frontend](http://127.0.0.1:8080). Patient sign-in is at `/login` and staff sign-in is at `/admin/login`. Set `FRONTEND_PORT` to override the web port. Create doctor accounts under staff settings. Set `FRONTEND_DOCTOR_IDS` to the comma-separated IDs of doctors patients can book without entering an ID. The web service serves a same-origin API proxy and handles direct navigation to SPA routes.
+
+### Frontend development
+
+Start the backend with the clinic database enabled and migrations applied. Use Node.js 24 and npm 11, matching the Docker build:
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run dev
+npm --prefix frontend run typecheck
+npm --prefix frontend run lint
+npm --prefix frontend test
+npm --prefix frontend run build
+```
+
+Vite defaults to `http://127.0.0.1:5173`. See [frontend environment options](frontend/.env.example) for proxy, clinic timezone and doctor settings.
+
+### Browser tests
+
+The Playwright suite writes fictional records and workflow transactions. Point it at a disposable clinic database with a super administrator and use a running frontend. Install Chromium with `npx playwright install chromium` from `frontend/`, or set `E2E_BROWSER_CHANNEL=chrome` for installed Google Chrome.
+
+```bash
+E2E_FRONTEND_URL=http://127.0.0.1:8080 \
+E2E_BACKEND_URL=http://127.0.0.1:8000 \
+E2E_ADMIN_USERNAME=qa-admin \
+E2E_ADMIN_PASSWORD=fictional-test-2026 \
+npm --prefix frontend run test:e2e
+```
+
+Set `E2E_SCREENSHOTS` to an output directory to capture the major workflow screens. Screenshots should be produced with fictional data only.

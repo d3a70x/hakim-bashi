@@ -1,0 +1,90 @@
+import { useState, type ReactNode } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowDownLeft, CalendarDays, ChevronLast, ClipboardPlus, FileText, HeartPulse, House, Leaf, LogOut, Menu, Package, PanelTop, Settings, Stethoscope, UserRound, Users, Wallet } from 'lucide-react'
+import { session } from '../lib/api'
+import { date, label, today } from '../lib/format'
+import { useIdentity } from './session'
+import { Dialog } from './ui'
+
+const clinic = 'مطب طب سنتی حکیم باشی'
+export function Brand({ compact = false }: { compact?: boolean }) {
+  return <div className="brand"><span className="brand-icon"><Leaf size={24}/></span>{!compact && <div><strong>حکیم باشی</strong><small>مطب طب سنتی</small></div>}</div>
+}
+const adminNav = [
+  { title: 'داشبورد', to: '/admin/dashboard', icon: PanelTop },
+  { title: 'مدیریت کاربران', to: '/admin/users', icon: Users, roles: ['SUPER_ADMIN', 'RECEPTIONIST'] },
+  { title: 'لیست بیماران', to: '/admin/patients', icon: UserRound },
+  { title: 'تشکیل پرونده', to: '/admin/patients/new', icon: ClipboardPlus },
+  { title: 'تقویم نوبت‌ها', to: '/admin/calendar', icon: CalendarDays },
+  { title: 'برنامه کاری', to: '/admin/schedule', icon: CalendarDays, roles: ['SUPER_ADMIN', 'DOCTOR'] },
+  { title: 'معاینه و صدور نسخه', to: '/admin/examinations', icon: Stethoscope, roles: ['SUPER_ADMIN', 'DOCTOR'] },
+  { title: 'مدیریت داروخانه', to: '/admin/pharmacy', icon: Package },
+  { title: 'صورتحساب‌ها', to: '/admin/invoices', icon: Wallet },
+  { title: 'تنظیمات', to: '/admin/settings', icon: Settings, roles: ['SUPER_ADMIN', 'DOCTOR'] },
+]
+const patientNav = [
+  { title: 'خانه', to: '/patient/dashboard', icon: House },
+  { title: 'رزرو نوبت', to: '/patient/appointments/book', icon: CalendarDays },
+  { title: 'سوابق', to: '/patient/visits', icon: HeartPulse },
+  { title: 'نسخه‌ها', to: '/patient/prescriptions', icon: FileText },
+  { title: 'پروفایل', to: '/patient/profile', icon: UserRound },
+]
+function SignOut({ patient, compact = false }: { patient?: boolean; compact?: boolean }) {
+  const navigate = useNavigate()
+  const [leaving, setLeaving] = useState(false)
+  return <button className="nav-logout" type="button" aria-label="خروج از حساب" title="خروج از حساب" disabled={leaving} onClick={async () => {
+    setLeaving(true)
+    try { await session.logout() } catch { /* Local credentials are always cleared. */ }
+    finally { navigate(patient ? '/login' : '/admin/login', { replace: true }) }
+  }}><LogOut size={18}/>{!compact && 'خروج از حساب'}</button>
+}
+export function AdminLayout() {
+  const identity = useIdentity()
+  const [collapsed, setCollapsed] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  const pathname = useLocation().pathname
+  const allowed = adminNav.filter((item) => !item.roles || item.roles.includes(identity?.role ?? ''))
+  function navigation(compact = false) {
+    return <nav className="admin-nav" aria-label="منوی مدیریت">{allowed.map(({ title, to, icon: Icon }) =>
+      <NavLink key={to} to={to} end={to === '/admin/patients'} title={title} aria-label={title} onClick={() => setDrawer(false)}>
+        <Icon size={20}/>{!compact && <span>{title}</span>}
+      </NavLink>)}</nav>
+  }
+  return <div className={`admin-shell ${collapsed ? 'collapsed' : ''}`}>
+    <aside className="sidebar"><Brand compact={collapsed}/>{navigation(collapsed)}
+      <div className="sidebar-footer"><SignOut compact={collapsed}/><button className="nav-logout" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'}><ChevronLast size={18}/>{!collapsed && 'جمع کردن منو'}</button></div></aside>
+    <div className="workspace"><header className="topbar"><div className="topbar-start">
+      <button className="icon-btn mobile-only" aria-label="باز کردن منوی مدیریت" onClick={() => setDrawer(true)}><Menu size={23}/></button>
+      <span>{allowed.find(({ to }) => pathname.startsWith(to))?.title ?? 'پنل مدیریت'}</span>
+    </div><div className="topbar-end"><span className="topbar-date"><CalendarDays size={16}/> {date(today())}</span><span className="role-pill"><UserRound size={17}/> {label(identity?.role)}</span></div></header>
+    <main id="main-content"><Outlet/></main></div>
+    {drawer && <Dialog title="منوی مدیریت" close={() => setDrawer(false)}>{navigation()}<SignOut/></Dialog>}
+  </div>
+}
+export function PatientLayout() {
+  const pathname = useLocation().pathname
+  return <div className="patient-shell">
+    <header className="patient-header"><Link to="/patient/dashboard" aria-label={clinic}><Brand/></Link>
+      <nav className="patient-nav desktop-nav" aria-label="منوی بیمار">{patientNav.map(({ title, to, icon: Icon }) => <NavLink key={to} to={to} className={({ isActive }) => isActive || (to.endsWith('/book') && pathname === '/patient/appointments') ? 'active' : ''}><Icon size={18}/>{title}</NavLink>)}</nav>
+      <SignOut patient compact/>
+    </header>
+    <main id="main-content"><Outlet/></main>
+    <nav className="patient-nav bottom-nav" aria-label="منوی بیمار">{patientNav.map(({ title, to, icon: Icon }) => <NavLink key={to} to={to} className={({ isActive }) => isActive || (to.endsWith('/book') && pathname === '/patient/appointments') ? 'active' : ''}><Icon size={21}/>{title}</NavLink>)}</nav>
+  </div>
+}
+export function PublicLayout() { return <main className="public-layout"><Outlet/></main> }
+export function AuthLayout() {
+  return <div className="auth-layout">
+    <aside className="auth-aside"><div className="auth-decoration" aria-hidden="true"><Leaf strokeWidth={0.45}/></div>
+      <Brand/><div className="auth-aside-copy"><span>مطب طب سنتی</span><h2>حکیم باشی</h2><p>رزرو نوبت و دسترسی به سوابق و نسخه‌ها</p></div>
+    </aside>
+    <section className="auth-main"><div className="auth-mobile-brand"><Brand/></div><Outlet/></section>
+  </div>
+}
+export function PrintLayout({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="print-document" aria-label={title}><header className="print-title"><Brand/><h2>{title}</h2></header>{children}</section>
+}
+export function Landing() {
+  return <div className="landing"><Brand/><h1>{clinic}</h1><p>از پنل بیمار نوبت رزرو کنید و نسخه‌های خود را ببینید.</p>
+    <div className="actions"><Link className="btn" to="/login">ورود بیمار <ArrowDownLeft size={17}/></Link><Link className="btn secondary" to="/admin/login">ورود کارکنان</Link></div></div>
+}

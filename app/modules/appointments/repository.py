@@ -118,7 +118,7 @@ class AppointmentRepository:
     async def get(self, appointment_id: int, *, lock: bool = False) -> Appointment | None:
         query = Appointment.filter(id=appointment_id).select_related("patient", "doctor")
         return (
-            await query.select_for_update(of=("appointments",)).first()
+            await query.select_for_update(of=(Appointment._meta.db_table,)).first()
             if lock
             else await query.first()
         )

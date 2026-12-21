@@ -1,5 +1,7 @@
-FROM ghcr.io/astral-sh/uv:0.13.14 AS uv
-FROM python:3.12-slim-bookworm AS dependencies
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.14
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm
+FROM ${UV_IMAGE} AS uv
+FROM ${PYTHON_IMAGE} AS dependencies
 
 COPY --from=uv /uv /bin/uv
 ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
@@ -14,7 +16,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
         *) echo "INSTALL_DB must be true or false" >&2; exit 1 ;; \
     esac
 
-FROM python:3.12-slim-bookworm AS runtime
+FROM ${PYTHON_IMAGE} AS runtime
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     APP_ENV=production DOCS_ENABLED=false LOG_FORMAT=json
