@@ -20,6 +20,200 @@ from tests.helpers import running_client
 pytestmark = pytest.mark.db
 
 
+@pytest.mark.asyncio
+async def test_patient_books_clinic_calendar_without_a_named_doctor(
+    clinic_database: tuple[Settings, Path],
+) -> None:
+    settings, _ = clinic_database
+    async with running_client(clinic_app(settings)) as client:
+        admin = await client.post(
+            "/api/v1/auth/admin/login",
+            json={
+                "username": "rootadmin",
+                "password": "test-admin-password-2026",
+            },
+        )
+        admin_headers = {"Authorization": f"Bearer {admin.json()['access_token']}"}
+        registration = await client.post(
+            "/api/v1/auth/patients/register",
+            json={
+                "first_name": "بیمار",
+                "last_name": "رزرو",
+                "mobile": "09123456789",
+                "birth_date": "1400-01-01",
+                "password": "patient-test-password-2026",
+                "password_confirmation": "patient-test-password-2026",
+            },
+        )
+        assert registration.status_code == 201, registration.text
+        account_id = registration.json()["user"]["id"]
+        approved = await client.post(
+            f"/api/v1/patients/accounts/{account_id}/approve", headers=admin_headers
+        )
+        assert approved.status_code == 200
+        login = await client.post(
+            "/api/v1/auth/patients/login",
+            json={
+                "mobile": "09123456789",
+                "password": "patient-test-password-2026",
+            },
+        )
+        assert login.status_code == 200, login.text
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        doctors = await client.get("/api/v1/appointments/doctors")
+        assert len(doctors.json()) == 1
+        clinic_id = doctors.json()[0]["id"]
+        zone = ZoneInfo("Asia/Tehran")
+        today = datetime.now(zone).date()
+        saturday = today + timedelta(days=(5 - today.weekday()) % 7 or 7)
+        available = await client.get(
+            "/api/v1/appointments/availability",
+            params={
+                "doctor_id": clinic_id,
+                "start_date": saturday.isoformat(),
+                "calendar": "gregorian",
+                "days": 1,
+            },
+        )
+        assert available.status_code == 200, available.text
+        slots = available.json()["days"][0]["slots"]
+        assert len(slots) == 18
+        body = {
+            "doctor_id": clinic_id,
+            "starts_at": slots[0]["starts_at"],
+            "visit_type": "IN_PERSON",
+        }
+        booked = await client.post("/api/v1/appointments/me", headers=headers, json=body)
+        assert booked.status_code == 201, booked.text
+        assert booked.json()["doctor_name"] == "نوبت عمومی مطب"
+        assert (
+            await client.post("/api/v1/appointments/me", headers=headers, json=body)
+        ).status_code == 409
+        profile = await client.get("/api/v1/patients/me/profile", headers=headers)
+        assert profile.status_code == 200, profile.text
+        assert profile.json()["id"] == booked.json()["patient_id"]
+
+
+@pytest.mark.asyncio
+async def test_default_hours_and_timed_closure(clinic_database: tuple[Settings, Path]) -> None:
+    settings, _ = clinic_database
+    async with running_client(clinic_app(settings)) as client:
+        login = await client.post(
+            "/api/v1/auth/admin/login",
+            json={"username": "rootadmin", "password": "test-admin-password-2026"},
+        )
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        doctor = await client.post(
+            "/api/v1/admin/staff",
+            headers=headers,
+            json={
+                "username": "default.doctor",
+                "first_name": "پزشک",
+                "last_name": "آزمون",
+                "role": "DOCTOR",
+                "password": "doctor-test-password-2026",
+            },
+        )
+        assert doctor.status_code == 201, doctor.text
+        doctor_id = doctor.json()["id"]
+        patient = await client.post(
+            "/api/v1/patients", headers=headers, json={"first_name": "بیمار", "last_name": "آزمون"}
+        )
+        assert patient.status_code == 201, patient.text
+        zone = ZoneInfo("Asia/Tehran")
+        today = datetime.now(zone).date()
+        saturday = today + timedelta(days=(5 - today.weekday()) % 7 or 7)
+        friday = saturday + timedelta(days=6)
+
+        async def availability(day):
+            response = await client.get(
+                "/api/v1/appointments/availability",
+                params={
+                    "doctor_id": doctor_id,
+                    "start_date": day.isoformat(),
+                    "calendar": "gregorian",
+                    "days": 1,
+                },
+            )
+            assert response.status_code == 200, response.text
+            return response.json()["days"][0]["slots"]
+
+        slots = await availability(saturday)
+        assert len(slots) == 18
+        assert datetime.fromisoformat(slots[0]["starts_at"]).astimezone(zone).time() == time(13)
+        assert datetime.fromisoformat(slots[-1]["ends_at"]).astimezone(zone).time() == time(22)
+        assert await availability(friday) == []
+        booking = {
+            "doctor_id": doctor_id,
+            "patient_id": patient.json()["id"],
+            "starts_at": slots[2]["starts_at"],
+            "visit_type": "IN_PERSON",
+        }
+        booked = await client.post("/api/v1/appointments", headers=headers, json=booking)
+        assert booked.status_code == 201, booked.text
+        closure = {
+            "date": saturday.isoformat(),
+            "calendar": "gregorian",
+            "starts_at": "14:15",
+            "ends_at": "15:15",
+            "reason": "تعطیلی ساعتی",
+            "appointment_ids": [],
+        }
+        conflicts = await client.get(
+            "/api/v1/appointments/schedule/close-day/conflicts",
+            headers=headers,
+            params={k: closure[k] for k in ("calendar", "starts_at", "ends_at")}
+            | {"day": closure["date"]},
+        )
+        assert [row["id"] for row in conflicts.json()["appointments"]] == [booked.json()["id"]]
+        assert (
+            await client.post(
+                "/api/v1/appointments/schedule/close-day", headers=headers, json=closure
+            )
+        ).status_code == 409
+        closure["appointment_ids"] = [booked.json()["id"]]
+        assert (
+            await client.post(
+                "/api/v1/appointments/schedule/close-day", headers=headers, json=closure
+            )
+        ).status_code == 204
+        remaining = await availability(saturday)
+        assert len(remaining) == 15
+        assert (
+            await client.post("/api/v1/appointments", headers=headers, json=booking)
+        ).status_code == 409
+        second_closure = await client.post(
+            "/api/v1/appointments/schedule/close-day",
+            headers=headers,
+            json={
+                **closure,
+                "starts_at": "19:00",
+                "ends_at": "20:00",
+                "reason": "جلسه دوم",
+                "appointment_ids": [],
+            },
+        )
+        assert second_closure.status_code == 204, second_closure.text
+        assert len(await availability(saturday)) == 13
+        saved = await client.get("/api/v1/appointments/schedule/closures", headers=headers)
+        assert {row["reason"] for row in saved.json()} == {"تعطیلی ساعتی", "جلسه دوم"}
+        first = next(row for row in saved.json() if row["reason"] == "تعطیلی ساعتی")
+        deleted = await client.delete(
+            f"/api/v1/appointments/schedule/closures/{first['id']}", headers=headers
+        )
+        assert deleted.status_code == 204
+        assert len(await availability(saturday)) == 16
+        second = next(row for row in saved.json() if row["reason"] == "جلسه دوم")
+        assert (
+            await client.delete(
+                f"/api/v1/appointments/schedule/closures/{second['id']}", headers=headers
+            )
+        ).status_code == 204
+        assert len(await availability(saturday)) == 18
+        rebooked = await client.post("/api/v1/appointments", headers=headers, json=booking)
+        assert rebooked.status_code == 201, rebooked.text
+
+
 def clinic_app(settings: Settings):
     from app.modules.admin.router import router as admin_router
     from app.modules.appointments.router import router as appointments_router

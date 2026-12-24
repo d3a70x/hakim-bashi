@@ -1,12 +1,13 @@
 """Schedule management, availability, and appointment routes."""
 
-from datetime import time, timedelta
+from datetime import date, time, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, status
 
 from app.core.calendars import jalali_date, parse_calendar_date
 from app.core.error_handlers import problem_documentation
+from app.core.exceptions import AuthorizationError, BusinessRuleError
 from app.modules.appointments.dependencies import AppointmentServiceDependency
 from app.modules.appointments.models import AppointmentStatus, SchedulePeriod
 from app.modules.appointments.schemas import (
@@ -20,6 +21,7 @@ from app.modules.appointments.schemas import (
     BookableDoctor,
     CloseDayConflicts,
     CloseDayRequest,
+    ClosureResponse,
     PatientAppointmentWrite,
     RescheduleRequest,
     SchedulePeriodResponse,
@@ -27,6 +29,7 @@ from app.modules.appointments.schemas import (
 )
 from app.modules.auth.dependencies import CurrentUser, require_roles
 from app.modules.auth.models import Role, UserRecord
+from app.modules.patients.dependencies import PatientServiceDependency
 from app.modules.patients.models import MedicalRecord
 
 router = APIRouter(prefix="/appointments")
@@ -36,6 +39,21 @@ ReceptionOrAdmin = Annotated[
     UserRecord, Depends(require_roles(Role.SUPER_ADMIN, Role.DOCTOR, Role.RECEPTIONIST))
 ]
 Manager = Annotated[UserRecord, Depends(require_roles(Role.SUPER_ADMIN, Role.DOCTOR))]
+
+
+def closure_doctor(actor: UserRecord, doctor_id: int | None) -> int | None:
+    if actor.role == Role.DOCTOR:
+        if doctor_id not in (None, actor.id):
+            raise AuthorizationError("You do not have access to this doctor's schedule.")
+        return actor.id
+    return doctor_id
+
+
+def closure_date(value: str, calendar: str) -> date:
+    try:
+        return parse_calendar_date(value, calendar=calendar)
+    except ValueError:
+        raise BusinessRuleError("Invalid closure date.") from None
 
 
 @router.get("/doctors", tags=["User Appointments", "Admin Appointments"])
@@ -81,8 +99,9 @@ def appointment_response(row) -> AppointmentResponse:
     "/schedule", tags=["Admin Appointments"], response_model=SchedulePeriodResponse, status_code=201
 )
 async def create_schedule(
-    payload: SchedulePeriodWrite, service: AppointmentServiceDependency, _: Manager
+    payload: SchedulePeriodWrite, service: AppointmentServiceDependency, actor: Manager
 ) -> SchedulePeriodResponse:
+    closure_doctor(actor, payload.doctor_id)
     values = payload.model_dump()
     values["breaks"] = [item.model_dump(mode="json") for item in payload.breaks]
     return period_response(await service.create_period(values))
@@ -91,19 +110,19 @@ async def create_schedule(
 @router.get("/schedule", tags=["Admin Appointments"], response_model=list[SchedulePeriodResponse])
 async def list_schedule(
     service: AppointmentServiceDependency,
-    _: ReceptionOrAdmin,
+    actor: ReceptionOrAdmin,
     doctor_id: int | None = Query(default=None, gt=0),
 ) -> list[SchedulePeriodResponse]:
-    return [period_response(row) for row in await service.periods(doctor_id)]
+    return [period_response(row) for row in await service.periods(closure_doctor(actor, doctor_id))]
 
 
 @router.delete(
     "/schedule/{period_id}", tags=["Admin Appointments"], status_code=status.HTTP_204_NO_CONTENT
 )
 async def delete_schedule(
-    period_id: int, service: AppointmentServiceDependency, _: Manager
+    period_id: int, service: AppointmentServiceDependency, actor: Manager
 ) -> None:
-    await service.delete_period(period_id)
+    await service.delete_period(period_id, actor.id if actor.role == Role.DOCTOR else None)
 
 
 @router.get(
@@ -160,17 +179,16 @@ async def manual_appointment(
 
 @router.post("/me", tags=["User Appointments"], response_model=AppointmentResponse, status_code=201)
 async def book_appointment(
-    payload: PatientAppointmentWrite, service: AppointmentServiceDependency, actor: CurrentUser
+    payload: PatientAppointmentWrite,
+    service: AppointmentServiceDependency,
+    patients: PatientServiceDependency,
+    actor: CurrentUser,
 ) -> AppointmentResponse:
     if actor.role != Role.PATIENT:
         from app.core.exceptions import AuthorizationError
 
         raise AuthorizationError("Patient sign-in is required to book an appointment.")
-    patient = await MedicalRecord.get_or_none(account_id=actor.id, archived_at=None)
-    if patient is None:
-        from app.core.exceptions import NotFoundError
-
-        raise NotFoundError("No active medical record is linked to this account.")
+    patient = await patients.booking_record(actor)
     row = await service.book(
         patient_id=patient.id,
         doctor_id=payload.doctor_id,
@@ -320,13 +338,15 @@ async def reschedule(
     responses=problem_documentation(409),
 )
 async def close_day(
-    payload: CloseDayRequest, service: AppointmentServiceDependency, _: Manager
+    payload: CloseDayRequest, service: AppointmentServiceDependency, actor: Manager
 ) -> None:
     await service.close_day(
-        parse_calendar_date(payload.date, calendar=payload.calendar),
-        payload.doctor_id,
+        closure_date(payload.date, payload.calendar),
+        closure_doctor(actor, payload.doctor_id),
         payload.appointment_ids,
         payload.reason,
+        payload.starts_at,
+        payload.ends_at,
     )
 
 
@@ -339,12 +359,32 @@ async def close_day_conflicts(
     day: str,
     calendar: Literal["gregorian", "jalali"] = "jalali",
     doctor_id: int | None = Query(default=None, gt=0),
+    starts_at: time | None = None,
+    ends_at: time | None = None,
 ) -> CloseDayConflicts:
-    del actor
-    parsed_day = parse_calendar_date(day, calendar=calendar)
-    rows = await service.close_day_conflicts(parsed_day, doctor_id)
+    parsed_day = closure_date(day, calendar)
+    rows = await service.close_day_conflicts(
+        parsed_day, closure_doctor(actor, doctor_id), starts_at, ends_at
+    )
     return CloseDayConflicts(
         date_iso=parsed_day.isoformat(),
         date_jalali=jalali_date(parsed_day),
         appointments=[appointment_response(row) for row in rows],
     )
+
+
+@router.get("/schedule/closures", tags=["Admin Appointments"])
+async def list_closures(
+    service: AppointmentServiceDependency,
+    actor: Manager,
+    doctor_id: int | None = Query(default=None, gt=0),
+) -> list[ClosureResponse]:
+    rows = await service.closures(closure_doctor(actor, doctor_id))
+    return [ClosureResponse.model_validate(row, from_attributes=True) for row in rows]
+
+
+@router.delete("/schedule/closures/{closure_id}", tags=["Admin Appointments"], status_code=204)
+async def delete_closure(
+    closure_id: int, service: AppointmentServiceDependency, actor: Manager
+) -> None:
+    await service.delete_closure(closure_id, actor.id if actor.role == Role.DOCTOR else None)

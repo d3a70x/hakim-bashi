@@ -69,7 +69,7 @@ test('shows a real conflict after another patient takes the slot, then books and
   await page.goto('/patient/appointments/book')
   await page.getByRole('button', { name: 'چهار هفتهٔ بعد' }).click()
   await page.getByRole('button', { name: 'چهار هفتهٔ قبل' }).click()
-  await page.getByLabel('شناسهٔ پزشک').fill(String(doctor.id))
+  await page.getByLabel('پزشک یا نوبت عمومی').selectOption(String(doctor.id))
   await expect(page.locator('.calendar-grid .day-cell')).toHaveCount(28)
   await openDay(page, day)
   await chooseFirst(page)

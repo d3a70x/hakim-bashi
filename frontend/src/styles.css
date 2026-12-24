@@ -181,6 +181,8 @@ dialog .booking-summary { position: static; }
 .day-cell.selected i { display: none; }
 .day-cell[aria-current=date] { border-color: #ae884b; }
 .day-cell.past { background: #f4f4ef; }
+.closure-day.has-hourly { background: #fff3da; color: #74521c; border-color: #e2c482; }
+.closure-day.has-full { background: #fbe9e5; color: #943d31; border-color: #e8b3a9; }
 .calendar-legend { display: flex; flex-wrap: wrap; gap: .35rem .7rem; color: var(--muted); font-size: .8rem; }
 .calendar-legend i { background: #bac0b7; margin-inline-end: .2rem; }
 .calendar-legend .legend-open { background: #729a74; }

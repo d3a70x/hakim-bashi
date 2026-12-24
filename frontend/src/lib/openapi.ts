@@ -232,23 +232,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/patients/accounts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Accounts */
-        get: operations["list_accounts_api_v1_patients_accounts_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/patients/{record_id}": {
         parameters: {
             query?: never;
@@ -314,6 +297,23 @@ export interface paths {
         get: operations["own_preferences_api_v1_patients_me_preferences_get"];
         /** Update Own Preferences */
         put: operations["update_own_preferences_api_v1_patients_me_preferences_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patients/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Accounts */
+        get: operations["list_accounts_api_v1_patients_accounts_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -400,6 +400,23 @@ export interface paths {
         put?: never;
         /** Reactivate Account */
         post: operations["reactivate_account_api_v1_patients_accounts__account_id__reactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appointments/doctors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bookable Doctors */
+        get: operations["bookable_doctors_api_v1_appointments_doctors_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -646,6 +663,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/appointments/schedule/closures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Closures */
+        get: operations["list_closures_api_v1_appointments_schedule_closures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appointments/schedule/closures/{closure_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Closure */
+        delete: operations["delete_closure_api_v1_appointments_schedule_closures__closure_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/examinations": {
         parameters: {
             query?: never;
@@ -812,7 +863,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Examination Prescriptions */
+        get: operations["examination_prescriptions_api_v1_prescriptions_get"];
         put?: never;
         /** Create Prescription */
         post: operations["create_prescription_api_v1_prescriptions_post"];
@@ -1448,6 +1500,17 @@ export interface components {
             weekday: number;
             /** Slots */
             slots: components["schemas"]["AvailabilitySlot"][];
+            /** States */
+            states: {
+                [key: string]: "AVAILABLE" | "FULL" | "CLOSED" | "UNAVAILABLE" | "PAST";
+            };
+        };
+        /** BookableDoctor */
+        BookableDoctor: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
         /** BreakPeriod */
         BreakPeriod: {
@@ -1556,8 +1619,31 @@ export interface components {
              * @enum {string}
              */
             calendar: "gregorian" | "jalali";
+            /** Starts At */
+            starts_at?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
             /** Appointment Ids */
             appointment_ids?: number[];
+            /** Reason */
+            reason: string;
+        };
+        /** ClosureResponse */
+        ClosureResponse: {
+            /** Id */
+            id: number;
+            /** Doctor Id */
+            doctor_id: number | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
             /** Reason */
             reason: string;
         };
@@ -3546,62 +3632,6 @@ export interface operations {
             };
         };
     };
-    list_accounts_api_v1_patients_accounts_get: {
-        parameters: {
-            query?: {
-                status?: components["schemas"]["AccountStatus"] | null;
-                search?: string | null;
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccountResponse"][];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": {
-                        /**
-                         * Type
-                         * @default about:blank
-                         */
-                        type: string;
-                        /** Title */
-                        title: string;
-                        /** Status */
-                        status: number;
-                        /** Detail */
-                        detail: string;
-                        /** Instance */
-                        instance: string;
-                        /** Code */
-                        code: string;
-                        /** Request Id */
-                        request_id?: string | null;
-                        /** Errors */
-                        errors?: {
-                            [key: string]: string | (string | number)[];
-                        }[] | null;
-                    };
-                };
-            };
-        };
-    };
     get_record_api_v1_patients__record_id__get: {
         parameters: {
             query?: never;
@@ -4125,6 +4155,62 @@ export interface operations {
             };
         };
     };
+    list_accounts_api_v1_patients_accounts_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AccountStatus"] | null;
+                search?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountResponse"][];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
     account_history_api_v1_patients_accounts__account_id__history_get: {
         parameters: {
             query?: never;
@@ -4363,6 +4449,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    bookable_doctors_api_v1_appointments_doctors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookableDoctor"][];
                 };
             };
             /** @description Unprocessable Entity */
@@ -5344,6 +5481,8 @@ export interface operations {
                 day: string;
                 calendar?: "gregorian" | "jalali";
                 doctor_id?: number | null;
+                starts_at?: string | null;
+                ends_at?: string | null;
             };
             header?: never;
             path?: never;
@@ -5359,6 +5498,110 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CloseDayConflicts"];
                 };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    list_closures_api_v1_appointments_schedule_closures_get: {
+        parameters: {
+            query?: {
+                doctor_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureResponse"][];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    delete_closure_api_v1_appointments_schedule_closures__closure_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closure_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unprocessable Entity */
             422: {
@@ -6178,6 +6421,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemCategoryResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    examination_prescriptions_api_v1_prescriptions_get: {
+        parameters: {
+            query: {
+                examination_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionResponse"][];
                 };
             };
             /** @description Unprocessable Entity */

@@ -79,6 +79,32 @@ class PatientService:
             raise NotFoundError("No active medical record is linked to this account.")
         return record
 
+    async def booking_record(self, user: UserRecord) -> MedicalRecord:
+        if user.role != Role.PATIENT:
+            raise AuthorizationError("Patient sign-in is required to book an appointment.")
+        async with self.transaction():
+            account = await self.repository.account(user.id, lock=True)
+            if account is None or not account.active or account.status != AccountStatus.APPROVED:
+                raise AuthorizationError("This account cannot book an appointment.")
+            record = await self.repository.linked_record_for_account(account.id)
+            if record is not None:
+                if record.archived_at is not None:
+                    raise ConflictError(
+                        "The linked medical record is archived. Contact the clinic."
+                    )
+                return record
+            values = {
+                "first_name": account.first_name,
+                "last_name": account.last_name,
+                "mobile": account.mobile,
+                "birth_date": account.birth_date,
+                "marital_status": account.marital_status,
+                "referrer_name": account.referrer_name,
+            }
+            if await self.repository.duplicate(values):
+                raise ConflictError("Contact the clinic to link your existing medical record.")
+            return await self.repository.create({**values, "account_id": account.id})
+
     async def update_profile(self, user: UserRecord, values: dict[str, Any]) -> MedicalRecord:
         record = await self.own_record(user)
         update = {

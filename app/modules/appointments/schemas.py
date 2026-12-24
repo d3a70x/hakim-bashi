@@ -147,8 +147,27 @@ class CloseDayRequest(BaseModel):
     doctor_id: int | None = Field(default=None, gt=0)
     date: str
     calendar: Literal["gregorian", "jalali"] = "jalali"
+    starts_at: time | None = None
+    ends_at: time | None = None
     appointment_ids: list[int] = Field(default_factory=list)
-    reason: str = Field(min_length=1, max_length=200)
+    reason: str = Field(min_length=1, max_length=200, pattern=r".*\S.*")
+
+    @model_validator(mode="after")
+    def valid_times(self) -> CloseDayRequest:
+        if (self.starts_at is None) != (self.ends_at is None):
+            raise ValueError("Set both closure times or neither")
+        if self.starts_at is not None and self.ends_at is not None:
+            if self.starts_at.tzinfo or self.ends_at.tzinfo or self.ends_at <= self.starts_at:
+                raise ValueError("Closure times must be local and end after the start")
+        return self
+
+
+class ClosureResponse(BaseModel):
+    id: int
+    doctor_id: int | None
+    starts_at: datetime
+    ends_at: datetime
+    reason: str
 
 
 class CloseDayConflicts(BaseModel):

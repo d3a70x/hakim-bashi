@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
@@ -16,6 +17,7 @@ from app.modules.admin.models import ClinicSettings
 from app.modules.appointments.models import (
     Appointment,
     AppointmentStatus,
+    BlockedPeriod,
     SchedulePeriod,
     VisitType,
 )
@@ -24,6 +26,15 @@ from app.modules.appointments.scheduling import TimeRange, generate_slots, irani
 from app.modules.auth.models import Role, UserRecord
 from app.modules.notifications.sms import SmsProvider
 from app.modules.patients.models import MedicalRecord, PatientNotificationPreference
+
+
+@dataclass(frozen=True)
+class DefaultPeriod:
+    starts_at: str = "13:00:00"
+    ends_at: str = "22:00:00"
+    appointment_minutes: int = 30
+    visit_type: VisitType = VisitType.IN_PERSON
+    breaks: tuple[dict[str, str], ...] = ()
 
 
 class AppointmentService:
@@ -61,9 +72,39 @@ class AppointmentService:
     async def periods(self, doctor_id: int | None) -> list[SchedulePeriod]:
         return await self.repository.schedule_periods(doctor_id)
 
-    async def delete_period(self, period_id: int) -> None:
-        if await self.repository.delete_period(period_id) != 1:
+    async def delete_period(self, period_id: int, owner_id: int | None) -> None:
+        if await self.repository.delete_period(period_id, owner_id) != 1:
             raise NotFoundError("Schedule period not found.")
+
+    async def _periods_for_day(
+        self, doctor_id: int, day: date
+    ) -> list[SchedulePeriod | DefaultPeriod]:
+        weekday = iranian_weekday(day)
+        periods = await self.repository.periods_for_day(doctor_id, day, weekday)
+        if periods:
+            return list(periods)
+        return [] if weekday == 6 else [DefaultPeriod()]
+
+    async def closures(self, doctor_id: int | None) -> list[BlockedPeriod]:
+        return await self.repository.closures(doctor_id)
+
+    async def delete_closure(self, closure_id: int, owner_id: int | None) -> None:
+        if await self.repository.delete_closure(closure_id, owner_id) != 1:
+            raise NotFoundError("Closure not found.")
+
+    def closure_range(
+        self, day: date, starts_at: time | None = None, ends_at: time | None = None
+    ) -> tuple[datetime, datetime]:
+        if (starts_at is None) != (ends_at is None):
+            raise BusinessRuleError("Set both closure times or neither.")
+        if starts_at is None or ends_at is None:
+            return self.local_datetime(day), self.local_datetime(day + timedelta(days=1))
+        if starts_at.tzinfo or ends_at.tzinfo or ends_at <= starts_at:
+            raise BusinessRuleError("Closure times must be local and end after the start.")
+        return (
+            datetime.combine(day, starts_at, self.zone).astimezone(UTC),
+            datetime.combine(day, ends_at, self.zone).astimezone(UTC),
+        )
 
     async def list(
         self,
@@ -131,7 +172,7 @@ class AppointmentService:
                 TimeRange(localize(row.starts_at, self.zone), localize(row.ends_at, self.zone))
                 for row in busy
             ]
-            periods = await self.repository.periods_for_day(doctor_id, day, iranian_weekday(day))
+            periods = await self._periods_for_day(doctor_id, day)
             slots = []
             potential = set()
             for period in periods:
@@ -166,7 +207,9 @@ class AppointmentService:
                     )
             available = {item["visit_type"] for item in slots}
             past = day < now.astimezone(self.zone).date()
-            closed = any(item.start <= day_start and item.end >= day_end for item in blocked_ranges)
+            closed = not periods or any(
+                item.start <= day_start and item.end >= day_end for item in blocked_ranges
+            )
             states = {}
             for visit_type in VisitType:
                 if past:
@@ -217,6 +260,10 @@ class AppointmentService:
         patient = await MedicalRecord.get_or_none(id=patient_id, archived_at=None)
         if doctor is None or patient is None:
             raise NotFoundError("Active doctor or patient record not found.")
+        if doctor.role == Role.CLINIC and not any(
+            row.id == doctor_id for row in await self.repository.bookable_doctors()
+        ):
+            raise ConflictError("Select an available doctor to book this appointment.")
         duration = await self._duration_for(
             doctor_id, start_local.date(), start_local.time().replace(tzinfo=None), visit_type
         )
@@ -380,11 +427,18 @@ class AppointmentService:
         return await self.reschedule(appointment_id, starts_at, actor, reason)
 
     async def close_day(
-        self, day: date, doctor_id: int | None, appointment_ids: list[int], reason: str
+        self,
+        day: date,
+        doctor_id: int | None,
+        appointment_ids: list[int],
+        reason: str,
+        starts_at: time | None = None,
+        ends_at: time | None = None,
     ) -> list[Appointment]:
-        start = datetime.combine(day, time.min, self.zone).astimezone(UTC)
-        end = datetime.combine(day + timedelta(days=1), time.min, self.zone).astimezone(UTC)
+        start, end = self.closure_range(day, starts_at, ends_at)
         async with self.transaction():
+            if doctor_id is not None and await self.repository.doctor(doctor_id) is None:
+                raise NotFoundError("Active doctor not found.")
             await self.repository.lock_doctors(doctor_id)
             conflicts = await self.repository.appointments_for_day(start, end, doctor_id)
             expected_ids = {row.id for row in conflicts}
@@ -417,15 +471,20 @@ class AppointmentService:
             )
         return conflicts
 
-    async def close_day_conflicts(self, day: date, doctor_id: int | None) -> list[Appointment]:
-        start = datetime.combine(day, time.min, self.zone).astimezone(UTC)
-        end = datetime.combine(day + timedelta(days=1), time.min, self.zone).astimezone(UTC)
+    async def close_day_conflicts(
+        self,
+        day: date,
+        doctor_id: int | None,
+        starts_at: time | None = None,
+        ends_at: time | None = None,
+    ) -> list[Appointment]:
+        start, end = self.closure_range(day, starts_at, ends_at)
         return await self.repository.appointments_for_day(start, end, doctor_id)
 
     async def _duration_for(
         self, doctor_id: int, day: date, start: time, visit_type: VisitType
     ) -> int:
-        periods = await self.repository.periods_for_day(doctor_id, day, iranian_weekday(day))
+        periods = await self._periods_for_day(doctor_id, day)
         for period in periods:
             period_start = time.fromisoformat(period.starts_at)
             period_end = time.fromisoformat(period.ends_at)
@@ -496,9 +555,7 @@ class AppointmentService:
         period = next(
             (
                 row
-                for row in await self.repository.periods_for_day(
-                    doctor_id, start.date(), iranian_weekday(start.date())
-                )
+                for row in await self._periods_for_day(doctor_id, start.date())
                 if row.visit_type == visit_type
                 and time.fromisoformat(row.starts_at) <= start.time().replace(tzinfo=None)
                 and end.time().replace(tzinfo=None) <= time.fromisoformat(row.ends_at)

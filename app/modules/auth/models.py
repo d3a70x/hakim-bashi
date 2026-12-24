@@ -13,6 +13,7 @@ class Role(StrEnum):
     DOCTOR = "DOCTOR"
     RECEPTIONIST = "RECEPTIONIST"
     PATIENT = "PATIENT"
+    CLINIC = "CLINIC"
 
 
 class AccountStatus(StrEnum):

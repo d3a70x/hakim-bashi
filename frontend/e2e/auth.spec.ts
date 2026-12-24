@@ -147,6 +147,17 @@ test('guards deep links, restores the session, handles a 401 through real refres
   expect(await page.evaluate(() => sessionStorage.getItem('hakim.refresh'))).toBeNull()
 })
 
+test('keeps staff sign-in off public pages while allowing direct access', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'ورود بیمار' })).toBeVisible()
+  await expect(page.locator('a[href="/admin/login"]')).toHaveCount(0)
+  await page.getByRole('link', { name: 'ورود بیمار' }).click()
+  await expect(page.getByRole('heading', { name: 'ورود به پنل بیمار' })).toBeVisible()
+  await expect(page.locator('a[href="/admin/login"]')).toHaveCount(0)
+  await page.goto('/admin/login')
+  await expect(page.getByRole('heading', { name: 'ورود کارکنان' })).toBeVisible()
+})
+
 test('renders both sign-in routes and submits a real recovery request', async ({ page }) => {
   await page.goto('/admin/login')
   await screenshot(page, '09-admin-login')

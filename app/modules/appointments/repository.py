@@ -17,18 +17,25 @@ from app.modules.auth.models import UserRecord
 
 class AppointmentRepository:
     async def bookable_doctors(self) -> list[UserRecord]:
-        return await UserRecord.filter(role="DOCTOR", active=True, status="APPROVED").order_by(
+        doctors = await UserRecord.filter(role="DOCTOR", active=True, status="APPROVED").order_by(
             "last_name", "first_name", "id"
         )
+        if doctors:
+            return doctors
+        return await UserRecord.filter(role="CLINIC", active=True, status="APPROVED").order_by("id")
 
     async def doctor(self, doctor_id: int, *, lock: bool = False) -> UserRecord | None:
-        query = UserRecord.filter(id=doctor_id, role="DOCTOR", active=True, status="APPROVED")
+        query = UserRecord.filter(
+            id=doctor_id, role__in=("DOCTOR", "CLINIC"), active=True, status="APPROVED"
+        )
         if lock:
             return await query.select_for_update().first()
         return await query.first()
 
     async def lock_doctors(self, doctor_id: int | None) -> None:
-        query = UserRecord.filter(role="DOCTOR", active=True, status="APPROVED").order_by("id")
+        query = UserRecord.filter(
+            role__in=("DOCTOR", "CLINIC"), active=True, status="APPROVED"
+        ).order_by("id")
         if doctor_id is not None:
             query = query.filter(id=doctor_id)
         await query.select_for_update().values_list("id", flat=True)
@@ -46,12 +53,7 @@ class AppointmentRepository:
         ).exists()
 
     async def active_doctor_ids(self) -> list[int]:
-        rows = (
-            await UserRecord.filter(role="DOCTOR", active=True, status="APPROVED")
-            .order_by("id")
-            .values("id")
-        )
-        return [int(row["id"]) for row in rows]
+        return [row.id for row in await self.bookable_doctors()]
 
     async def periods_for_day(self, doctor_id: int, day, weekday: int) -> list[SchedulePeriod]:
         overrides = await SchedulePeriod.filter(
@@ -74,8 +76,11 @@ class AppointmentRepository:
         values["ends_at"] = values["ends_at"].isoformat(timespec="seconds")
         return await SchedulePeriod.create(**values)
 
-    async def delete_period(self, period_id: int) -> int:
-        return await SchedulePeriod.filter(id=period_id).delete()
+    async def delete_period(self, period_id: int, owner_id: int | None) -> int:
+        query = SchedulePeriod.filter(id=period_id)
+        if owner_id is not None:
+            query = query.filter(doctor_id=owner_id)
+        return await query.delete()
 
     async def blocked(self, start: datetime, end: datetime, doctor_id: int) -> list[BlockedPeriod]:
         return (
@@ -90,6 +95,18 @@ class AppointmentRepository:
         return await BlockedPeriod.create(
             doctor_id=doctor_id, starts_at=start, ends_at=end, reason=reason
         )
+
+    async def closures(self, doctor_id: int | None) -> list[BlockedPeriod]:
+        query = BlockedPeriod.all()
+        if doctor_id is not None:
+            query = query.filter(Q(doctor_id=doctor_id) | Q(doctor_id=None))
+        return await query.order_by("-starts_at").limit(200)
+
+    async def delete_closure(self, closure_id: int, owner_id: int | None) -> int:
+        query = BlockedPeriod.filter(id=closure_id)
+        if owner_id is not None:
+            query = query.filter(doctor_id=owner_id)
+        return await query.delete()
 
     async def overlapping_appointments(
         self, start: datetime, end: datetime, doctor_id: int | None

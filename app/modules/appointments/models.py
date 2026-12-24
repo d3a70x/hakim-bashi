@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from tortoise import fields
 from tortoise.indexes import Index
+from tortoise.migrations.constraints import UniqueConstraint
 from tortoise.models import Model
 
 
@@ -88,7 +89,13 @@ class Appointment(Model):
 
     class Meta(Model.Meta):
         table = "appointments"
-        unique_together = (("doctor", "starts_at"),)
+        constraints = (
+            UniqueConstraint(
+                fields=("doctor", "starts_at"),
+                name="active_appointment_start",
+                condition="status IN ('PENDING', 'CONFIRMED', 'CHECKED_IN')",
+            ),
+        )
         indexes = (
             Index(fields=["doctor_id", "starts_at"]),
             Index(fields=["patient_id", "starts_at"]),

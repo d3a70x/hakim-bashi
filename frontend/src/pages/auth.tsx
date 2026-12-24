@@ -51,7 +51,7 @@ export function Login({ admin = false }: { admin?: boolean }) {
       <Link to="/forgot-password" className="text-link">رمز عبور را فراموش کرده‌ام</Link>
       <button type="submit" className="btn wide" disabled={isSubmitting}>{isSubmitting ? 'در حال ورود…' : 'ورود'}</button>
     </form>
-    <div className="auth-links">{!admin && <Link to="/register">ساخت حساب بیمار</Link>}<Link to={admin ? '/login' : '/admin/login'}>{admin ? 'ورود بیمار' : 'ورود کارکنان'}</Link></div>
+    <div className="auth-links">{admin ? <Link to="/login">ورود بیمار</Link> : <Link to="/register">ساخت حساب بیمار</Link>}</div>
   </div>
 }
 export function Register() {

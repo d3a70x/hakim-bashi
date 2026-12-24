@@ -6,6 +6,7 @@ import { api, ApiError, result, type Schema } from '../lib/api'
 import { addDays, date, hour, jalali, jalaliMonthStart, label, monthLabel, number, numeric, time, today, weekStart, weekdays, patientSearch } from '../lib/format'
 import { configuredDoctorIds } from '../lib/config'
 import { useIdentity } from '../components/session'
+import { closureHours, ClosureCalendar, ClosureDetails, isWholeDayClosure } from '../components/closure-calendar'
 import { ActionForm, Badge, DateField, dateValue, Dialog, Empty, ErrorState, Field, int, Load, optional, Page, Pagination, Panel, SearchBox, Select, str, Table, useDebounce } from '../components/ui'
 
 type Appointment = Schema<'AppointmentResponse'>
@@ -27,14 +28,14 @@ export function CalendarGrid({ start, days = 28, selected, status, choose }: { s
     })}</div>
   </div>
 }
-function DoctorField({ id, setId, self }: { id: number; setId: (id: number) => void; self?: number }) {
+function DoctorField({ id, setId, self, all = false }: { id: number; setId: (id: number) => void; self?: number; all?: boolean }) {
   const role = useIdentity()?.role
   const staff = useQuery({ queryKey: ['staff'], enabled: role === 'SUPER_ADMIN', queryFn: ({ signal }) => result(api.GET('/api/v1/admin/staff', { signal })) })
   if (self) return <p className="muted">برنامهٔ پزشک واردشده</p>
   const doctors = staff.data?.filter((item) => item.role === 'DOCTOR' && item.active).map((item) => ({ value: String(item.id), title: `${item.first_name} ${item.last_name}` }))
   const options = doctors ?? configuredDoctorIds.map((id) => ({ value: String(id), title: `پزشک ${number(id)}` }))
-  return <Field label={options.length ? 'پزشک' : 'شناسهٔ پزشک'}>{options.length
-    ? <Select value={id ? String(id) : ''} onChange={(value) => setId(Number(value))} placeholder="انتخاب پزشک" options={options}/>
+  return <Field label={options.length || all ? 'پزشک' : 'شناسهٔ پزشک'}>{options.length || all
+    ? <Select value={id ? String(id) : ''} onChange={(value) => setId(Number(value))} placeholder={all ? 'همهٔ پزشکان' : 'انتخاب پزشک'} options={options}/>
     : <input value={id ? number(id).replaceAll('٬', '') : ''} onChange={(event) => {
       const next = numeric(event.target.value); if (Number.isSafeInteger(next) && next >= 0) setId(next)
     }} inputMode="numeric" placeholder="شناسهٔ اعلام‌شده از طرف مطب"/>}</Field>
@@ -44,7 +45,10 @@ export function Booking({ patient = true, reschedule, initialPatient = 0, onComp
   const [patientId, setPatientId] = useState(initialPatient)
   const [search, setSearch] = useState('')
   const delayed = useDebounce(search)
-  const [doctor, setDoctor] = useState(reschedule?.doctor_id ?? (role?.role === 'DOCTOR' ? role.id : configuredDoctorIds.length === 1 ? configuredDoctorIds[0] : 0))
+  const [selectedDoctor, setDoctor] = useState(reschedule?.doctor_id ?? (role?.role === 'DOCTOR' ? role.id : 0))
+  const doctors = useQuery({ queryKey: ['bookable-doctors'], enabled: !reschedule,
+    queryFn: ({ signal }) => result(api.GET('/api/v1/appointments/doctors', { signal })) })
+  const doctor = selectedDoctor || (doctors.data?.length === 1 ? doctors.data[0].id : 0)
   const [type, setType] = useState<VisitType>(reschedule?.visit_type ?? 'IN_PERSON')
   const [start, setStart] = useState(weekStart(today()))
   const [selected, setSelected] = useState('')
@@ -85,7 +89,10 @@ export function Booking({ patient = true, reschedule, initialPatient = 0, onComp
     <Panel title={reschedule ? 'زمان جدید' : 'نوع مراجعه و پزشک'}>{!reschedule && <><div className="choice-grid">{visitTypes.map((choice) =>
       <button key={choice} type="button" className={`choice ${choice === type ? 'active' : ''}`} aria-pressed={choice === type} onClick={() => { setType(choice); clearSelection() }}>
         {choice === 'IN_PERSON' ? <Stethoscope size={21}/> : <Phone size={20}/>} {label(choice)}</button>)}</div>
-      <DoctorField id={doctor} setId={(value) => { setDoctor(value); clearSelection() }} self={role?.role === 'DOCTOR' ? role.id : undefined}/></>}</Panel>
+      {role?.role === 'DOCTOR' ? <p className="muted">برنامهٔ پزشک واردشده</p> : <Load query={doctors}>{(rows) => rows.length
+        ? <Field label="پزشک یا نوبت عمومی"><Select value={doctor ? String(doctor) : ''} placeholder="انتخاب پزشک" options={rows.map((row) => ({ value: String(row.id), title: row.name }))}
+          onChange={(value) => { setDoctor(Number(value)); clearSelection() }}/></Field>
+        : <Empty text="در حال حاضر برنامهٔ قابل رزروی تعریف نشده است."/>}</Load>}</>}</Panel>
     <Panel title="انتخاب تاریخ"><div className="calendar-toolbar"><button className="icon-btn" aria-label="چهار هفتهٔ قبل" onClick={() => { setStart(addDays(start, -28)); clearSelection() }}><ChevronRight size={21}/></button>
       <h3>{monthLabel(start)}{monthLabel(start) !== monthLabel(addDays(start, 27)) && ` تا ${monthLabel(addDays(start, 27))}`}</h3>
       <button className="icon-btn" aria-label="چهار هفتهٔ بعد" onClick={() => { setStart(addDays(start, 28)); clearSelection() }}><ChevronLeft size={21}/></button></div>
@@ -96,7 +103,7 @@ export function Booking({ patient = true, reschedule, initialPatient = 0, onComp
         return availability.slots.some((entry) => entry.visit_type === type) ? 'open' : 'unavailable'
       }} choose={(day) => { setSelected(day); setSlot(undefined); setReview(false); void available.refetch() }}/>
       <div className="calendar-legend"><span><i className="legend-open"/> دارای ساعت آزاد</span><span><i/> غیرقابل رزرو</span><span><i className="legend-selected"/> تاریخ انتخاب‌شده</span></div>
-      {doctor === 0 && <p className="muted">برای دیدن ساعت‌های آزاد، پزشک را انتخاب کنید.</p>}
+      {doctor === 0 && <p className="muted">برای دیدن ساعت‌های آزاد، پزشک یا نوبت عمومی را انتخاب کنید.</p>}
       {available.isFetching && <p role="status" className="muted">در حال بررسی ظرفیت نوبت‌ها…</p>}
       {available.isError && <ErrorState error={available.error} retry={() => void available.refetch()}/>}
     </Panel>
@@ -194,15 +201,38 @@ export function Schedule() {
   const [specific, setSpecific] = useState(false)
   const [closure, setClosure] = useState('')
   const [modal, setModal] = useState(false)
+  const [detailDay, setDetailDay] = useState('')
+  const [wholeDay, setWholeDay] = useState(true)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [month, setMonth] = useState(() => jalaliMonthStart(today()))
+  const [removing, setRemoving] = useState<number>()
   const [deleting, setDeleting] = useState<number>()
   const cache = useQueryClient()
   const rows = useQuery({ queryKey: ['schedule', doctor], queryFn: ({ signal }) =>
     result(api.GET('/api/v1/appointments/schedule', { signal, params: { query: { doctor_id: doctor || undefined } } })) })
-  const conflicts = useQuery({ queryKey: ['appointments', 'closure', closure, doctor], enabled: modal && !!closure, queryFn: ({ signal }) =>
-    result(api.GET('/api/v1/appointments/schedule/close-day/conflicts', { signal, params: { query: { day: closure, calendar: 'gregorian', doctor_id: doctor || undefined } } })) })
-  const refresh = () => Promise.all(['schedule', 'appointments', 'availability'].map((key) => cache.invalidateQueries({ queryKey: [key] })))
-  return <Page title="برنامهٔ کاری" summary="ساعت‌های ویزیت، وقفه‌ها و تعطیلی مطب" actions={<button className="btn secondary" onClick={() => setModal(true)}><CalendarDays size={18}/> تعطیلی روز</button>}>
-    <Panel title="ثبت بازهٔ کاری"><DoctorField id={doctor} setId={setDoctor} self={self}/>
+  const closures = useQuery({ queryKey: ['schedule', 'closures', doctor], queryFn: ({ signal }) =>
+    result(api.GET('/api/v1/appointments/schedule/closures', { signal, params: { query: { doctor_id: doctor || undefined } } })) })
+  const validRange = wholeDay || (!!from && !!to && from < to)
+  const conflicts = useQuery({ queryKey: ['appointments', 'closure', closure, doctor, wholeDay, from, to], enabled: modal && !!closure && validRange, queryFn: ({ signal }) =>
+    result(api.GET('/api/v1/appointments/schedule/close-day/conflicts', { signal, params: { query: { day: closure, calendar: 'gregorian', doctor_id: doctor || undefined,
+      starts_at: wholeDay ? undefined : from, ends_at: wholeDay ? undefined : to } } })) })
+  const refresh = () => Promise.all(['schedule', 'appointments', 'availability', 'dashboard'].map((key) => cache.invalidateQueries({ queryKey: [key] })))
+  function openClosure(day = '', fullDay = true) { setDetailDay(''); setClosure(day); setWholeDay(fullDay); setFrom(''); setTo(''); setModal(true) }
+  return <Page title="برنامهٔ کاری" summary="ساعت‌های ویزیت، وقفه‌ها و تعطیلی مطب" actions={<button className="btn secondary" onClick={() => openClosure()}><CalendarDays size={18}/> تعطیلی روز</button>}>
+    <Panel title="برنامهٔ پیش‌فرض مطب"><p>شنبه تا پنجشنبه، ساعت ۱۳ تا ۲۲ · نوبت‌های حضوری ۳۰ دقیقه‌ای</p><p className="muted">جمعه‌ها تعطیل است. بازهٔ اختصاصی پزشک در هر روز جایگزین برنامهٔ پیش‌فرض همان روز می‌شود.</p>
+      <DoctorField id={doctor} setId={setDoctor} self={self} all/></Panel>
+    <Panel title="تقویم تعطیلات" actions={<><button className="icon-btn" aria-label="ماه قبل" onClick={() => setMonth(jalaliMonthStart(month, -1))}><ChevronRight size={20}/></button><strong>{monthLabel(month)}</strong><button className="icon-btn" aria-label="ماه بعد" onClick={() => setMonth(jalaliMonthStart(month, 1))}><ChevronLeft size={20}/></button></>}>
+      <p className="muted">برای مشاهده یا افزودن بازه‌های تعطیلی، یک تاریخ را انتخاب کنید. هر روز می‌تواند چند تعطیلی ساعتی داشته باشد.</p>
+      <Load query={closures}>{(items) => <><ClosureCalendar month={month} items={items} choose={setDetailDay}/>
+        <Table headings={['تاریخ', 'نوع', 'ساعت', 'پزشک', 'دلیل', 'عملیات']} rows={items.map((item) => ({ key: item.id, cells: [date(item.starts_at),
+          isWholeDayClosure(item) ? 'تمام روز' : 'ساعتی', closureHours(item), item.doctor_id ? number(item.doctor_id) : 'همهٔ پزشکان', item.reason,
+          <button className="text-link danger-text" onClick={() => setRemoving(item.id)}>حذف تعطیلی</button>] }))} empty="تعطیلی ثبت نشده است."/></>}</Load>
+    </Panel>
+    {detailDay && <ClosureDetails day={detailDay} items={closures.data ?? []} close={() => setDetailDay('')}
+      add={(fullDay) => openClosure(detailDay, fullDay)} remove={(id) => { setDetailDay(''); setRemoving(id) }}/>}
+    <Panel title="ثبت بازهٔ کاری اختصاصی">
+      {!doctor && <p className="muted">برای ثبت بازهٔ اختصاصی، پزشک را انتخاب کنید.</p>}
       {doctor > 0 && <ActionForm button="ثبت بازه" success="بازهٔ کاری ثبت شد." run={async (form) => {
         const breakStart = str(form, 'break_start'); const breakEnd = str(form, 'break_end')
         if (Boolean(breakStart) !== Boolean(breakEnd)) throw new ApiError(422, {})
@@ -214,7 +244,7 @@ export function Schedule() {
       }}><div className="form-grid">
         <label className="check"><input type="checkbox" checked={specific} onChange={(event) => setSpecific(event.target.checked)}/> فقط در یک تاریخ مشخص</label>
         {specific ? <DateField caption="تاریخ شمسی" name="specific" required/> : <Field label="روز هفته"><Select name="weekday" options={weekdays.map((title, index) => ({ value: String(index), title }))}/></Field>}
-        <Field label="آغاز ویزیت"><input name="start" type="time" required/></Field><Field label="پایان ویزیت"><input name="end" type="time" required/></Field>
+        <Field label="آغاز ویزیت"><input name="start" type="time" defaultValue="13:00" required/></Field><Field label="پایان ویزیت"><input name="end" type="time" defaultValue="22:00" required/></Field>
         <Field label="مدت هر نوبت (دقیقه)"><input name="duration" inputMode="numeric" defaultValue="۳۰" required/></Field><Field label="نوع مراجعه"><Select name="type" options={visitTypes}/></Field>
         <Field label="شروع استراحت (اختیاری)"><input name="break_start" type="time"/></Field><Field label="پایان استراحت (اختیاری)"><input name="break_end" type="time"/></Field>
       </div></ActionForm>}
@@ -226,13 +256,20 @@ export function Schedule() {
     {deleting && <Dialog title="حذف بازهٔ کاری" close={() => setDeleting(undefined)}><ActionForm button="تأیید حذف" run={async () => {
       await result(api.DELETE('/api/v1/appointments/schedule/{period_id}', { params: { path: { period_id: deleting } } })); await refresh(); setDeleting(undefined)
     }}/></Dialog>}
-    {modal && <Dialog title="تعطیل کردن روز کاری" close={() => setModal(false)}><DateField caption="تاریخ تعطیلی" name="day" onChange={setClosure}/>
+    {removing && <Dialog title="حذف تعطیلی" close={() => setRemoving(undefined)}><p>این بازه دوباره طبق برنامهٔ کاری قابل رزرو می‌شود. نوبت‌های لغوشده بازگردانده نمی‌شوند.</p><ActionForm button="تأیید حذف" run={async () => {
+      await result(api.DELETE('/api/v1/appointments/schedule/closures/{closure_id}', { params: { path: { closure_id: removing } } })); await refresh(); setRemoving(undefined)
+    }}/></Dialog>}
+    {modal && <Dialog title="تعطیل کردن روز کاری" close={() => setModal(false)}><DateField caption="تاریخ تعطیلی" name="day" initial={closure} onChange={setClosure} required/>
+      <label className="check"><input type="checkbox" checked={wholeDay} onChange={(event) => setWholeDay(event.target.checked)}/> تعطیلی تمام روز</label>
+      {!wholeDay && <div className="form-grid"><Field label="شروع تعطیلی"><input type="time" value={from} onChange={(event) => setFrom(event.target.value)} required/></Field>
+        <Field label="پایان تعطیلی"><input type="time" value={to} onChange={(event) => setTo(event.target.value)} required/></Field>{from && to && !validRange && <p role="alert">پایان باید پس از شروع باشد.</p>}</div>}
       <p className="muted">{doctor ? `تعطیلی برای پزشک ${number(doctor)} اعمال می‌شود.` : 'تعطیلی برای همهٔ پزشکان اعمال می‌شود.'}</p>
-      {closure && <Load query={conflicts}>{(data) => <><Table headings={['نوبت‌های تحت تأثیر', 'ساعت']} rows={data.appointments.map((row) => ({ key: row.id, cells: [row.patient_name, time(row.starts_at)] }))} empty="هیچ نوبتی در این روز تحت تأثیر نیست."/>
+      {closure && validRange && <Load query={conflicts}>{(data) => <><Table headings={['نوبت‌های تحت تأثیر', 'ساعت']} rows={data.appointments.map((row) => ({ key: row.id, cells: [row.patient_name, time(row.starts_at)] }))} empty="هیچ نوبتی در این بازه تحت تأثیر نیست."/>
         <ActionForm button="تأیید تعطیلی و لغو نوبت‌های فهرست" run={async (form) => {
           try {
-            await result(api.POST('/api/v1/appointments/schedule/close-day', { body: { date: closure, calendar: 'gregorian', doctor_id: doctor || null, reason: str(form, 'reason'), appointment_ids: data.appointments.map((row) => row.id) } }))
-            await refresh(); setModal(false)
+            await result(api.POST('/api/v1/appointments/schedule/close-day', { body: { date: closure, calendar: 'gregorian', doctor_id: doctor || null,
+              starts_at: wholeDay ? null : from, ends_at: wholeDay ? null : to, reason: str(form, 'reason'), appointment_ids: data.appointments.map((row) => row.id) } }))
+            await refresh(); setModal(false); setDetailDay(closure)
           } catch (error) { await conflicts.refetch(); throw error }
         }}><Field label="دلیل تعطیلی"><input name="reason" required maxLength={200}/></Field></ActionForm></>}</Load>}</Dialog>}
   </Page>
