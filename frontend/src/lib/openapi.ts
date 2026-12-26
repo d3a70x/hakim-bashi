@@ -1935,6 +1935,8 @@ export interface components {
         };
         /** InvoiceResponse */
         InvoiceResponse: {
+            /** Patient Name */
+            patient_name: string;
             /** Id */
             id: number;
             /** Invoice Number */

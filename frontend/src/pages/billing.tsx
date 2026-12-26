@@ -67,8 +67,8 @@ export function Invoices({ patient = false }: { patient?: boolean }) {
     result(api.GET('/api/v1/billing/invoices', { signal, params: { query: { status: (status || undefined) as Schema<'PaymentStatus'> | undefined, limit: 20, offset } } })) })
   return <Page title={patient ? 'صورتحساب‌های من' : 'صورتحساب‌ها'} actions={!patient && <button className="btn" onClick={() => setCreate(true)}>صورتحساب جدید</button>}>
     <Panel><Field label="وضعیت پرداخت"><Select value={status} onChange={(value) => { setStatus(value); setOffset(0) }} placeholder="همه" options={[...statuses]}/></Field>
-      <Load query={list}>{(rows) => <><Table headings={['شماره صورتحساب', 'تاریخ', 'مبلغ کل', 'مانده', 'وضعیت', 'جزئیات']} rows={rows.map((row) => ({
-        key: row.id, cells: [<bdi>{row.invoice_number}</bdi>, date(row.created_at), toman(row.total), toman(row.balance), <Badge value={row.status}/>,
+      <Load query={list}>{(rows) => <><Table headings={['نام بیمار', 'تاریخ', 'مبلغ کل', 'مانده', 'وضعیت', 'جزئیات']} rows={rows.map((row) => ({
+        key: row.id, cells: [row.patient_name, date(row.created_at), toman(row.total), toman(row.balance), <Badge value={row.status}/>,
           <Link className="text-link" to={`/${patient ? 'patient' : 'admin'}/invoices/${row.id}`}>مشاهدهٔ صورتحساب</Link>],
       }))}/><Pagination offset={offset} size={20} last={rows.length < 20} onChange={setOffset}/></>}</Load></Panel>
     {create && !patient && <Dialog title="ایجاد صورتحساب از نسخه" close={() => setCreate(false)}>

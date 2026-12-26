@@ -47,6 +47,7 @@ class PaymentResponse(BaseModel):
 
 
 class InvoiceResponse(BaseModel):
+    patient_name: str
     id: int
     invoice_number: str
     patient_id: int

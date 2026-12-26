@@ -44,6 +44,7 @@ def invoice_response(row: Invoice) -> InvoiceResponse:
         id=row.id,
         invoice_number=row.invoice_number,
         patient_id=row.patient_id,
+        patient_name=f"{row.patient.first_name} {row.patient.last_name}",
         examination_id=row.examination_id,
         prescription_id=row.prescription_id,
         consultation_fee=int(row.consultation_fee),

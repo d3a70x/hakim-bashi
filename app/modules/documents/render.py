@@ -129,8 +129,14 @@ def prescription_pdf(
         y = _draw_wrapped(canvas, f"توضیحات پزشک: {notes}", width - margin, y, 75, 10)
     if recommendations:
         y -= 6
-        y = _draw_wrapped(canvas, "توصیه‌های تأییدشده پزشک", width - margin, y, 70, 12)
+        if y < margin + 105:
+            canvas.showPage()
+            y = height - margin
+        y = _draw_wrapped(canvas, "پرهیزات و تدابیر", width - margin, y, 70, 12)
         for item in recommendations:
+            if y < margin + 105:
+                canvas.showPage()
+                y = height - margin
             y = _draw_wrapped(canvas, f"• {item['text']}", width - margin, y, 75, 9)
     canvas.setStrokeColor(colors.HexColor("#a6a18f"))
     canvas.line(margin + 15, margin + 52, margin + 135, margin + 52)
