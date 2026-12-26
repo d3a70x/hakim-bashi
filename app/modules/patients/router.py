@@ -104,9 +104,12 @@ async def list_records(
 
 @router.put("/{record_id}", tags=["Admin Patients"], response_model=PatientRecordResponse)
 async def update_record(
-    record_id: PatientID, payload: PatientRecordWrite, service: PatientServiceDependency, _: Admin
+    record_id: PatientID,
+    payload: PatientRecordWrite,
+    service: PatientServiceDependency,
+    actor: Admin,
 ) -> PatientRecordResponse:
-    return patient_response(await service.update_record(record_id, payload.model_dump()))
+    return patient_response(await service.update_record(record_id, payload.model_dump(), actor))
 
 
 @router.delete("/{record_id}", tags=["Admin Patients"], status_code=status.HTTP_204_NO_CONTENT)

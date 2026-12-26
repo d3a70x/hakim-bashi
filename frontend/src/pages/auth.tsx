@@ -9,9 +9,9 @@ import { ascii, mobile } from '../lib/format'
 import { ActionForm, Badge, DateField, dateValue, ErrorState, Field, Select, str } from '../components/ui'
 import { useIdentity } from '../components/session'
 
-function Password({ name, autoComplete = 'new-password' }: { name: string; autoComplete?: string }) {
+function Password({ name, autoComplete = 'new-password', minLength = 12 }: { name: string; autoComplete?: string; minLength?: number }) {
   const [visible, setVisible] = useState(false)
-  return <span className="date-input"><input aria-label={name === 'password_confirmation' ? 'تکرار رمز عبور' : 'رمز عبور'} name={name} dir="ltr" type={visible ? 'text' : 'password'} required minLength={12} maxLength={200} autoComplete={autoComplete}/>
+  return <span className="date-input"><input aria-label={name === 'password_confirmation' ? 'تکرار رمز عبور' : 'رمز عبور'} name={name} dir="ltr" type={visible ? 'text' : 'password'} required minLength={minLength} maxLength={200} autoComplete={autoComplete}/>
     <button className="icon-btn" type="button" aria-label={visible ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={19}/> : <Eye size={19}/>}</button></span>
 }
 const staffLogin = z.object({ identifier: z.string().trim().min(1, 'نام کاربری را وارد کنید.').max(80), password: z.string().min(1, 'رمز عبور را وارد کنید.') })
@@ -75,7 +75,7 @@ export function Register() {
       <DateField caption="تاریخ تولد شمسی" name="birth_date" required/>
       <Field label="وضعیت تأهل"><Select name="marital_status" options={['unspecified', 'single', 'married']}/></Field>
       <Field label="نام معرف"><input name="referrer_name" maxLength={200}/></Field>
-      <Field label="رمز عبور"><Password name="password"/></Field><Field label="تکرار رمز عبور"><Password name="password_confirmation"/></Field>
+      <Field label="رمز عبور"><Password name="password" minLength={1}/></Field><Field label="تکرار رمز عبور"><Password name="password_confirmation" minLength={1}/></Field>
     </ActionForm><div className="auth-links"><Link to="/login">بازگشت به ورود</Link></div></div>
 }
 export function RegistrationStatus() {

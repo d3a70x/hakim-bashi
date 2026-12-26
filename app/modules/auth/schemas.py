@@ -16,8 +16,8 @@ class PatientRegistration(BaseModel):
     birth_date: date
     marital_status: str | None = Field(default=None, max_length=20)
     referrer_name: str | None = Field(default=None, max_length=200)
-    password: SecretStr = Field(min_length=12, max_length=200)
-    password_confirmation: SecretStr = Field(min_length=12, max_length=200)
+    password: SecretStr = Field(min_length=1, max_length=200)
+    password_confirmation: SecretStr = Field(min_length=1, max_length=200)
 
     @field_validator("birth_date", mode="before")
     @classmethod

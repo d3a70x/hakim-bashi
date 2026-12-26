@@ -34,10 +34,14 @@ class PatientService:
             search=search, archived=archived, limit=limit, offset=offset
         )
 
-    async def update_record(self, record_id: int, values: dict[str, Any]) -> MedicalRecord:
-        record = await self.repository.get(record_id)
+    async def update_record(
+        self, record_id: int, values: dict[str, Any], actor: UserRecord
+    ) -> MedicalRecord:
+        record = await self.repository.get_any(record_id)
         if record is None:
             raise NotFoundError("Patient record not found.")
+        if record.archived_at is not None and actor.role != Role.SUPER_ADMIN:
+            raise AuthorizationError("Only administrators can edit archived records.")
         values = self._normalize_values(values)
         if await self.repository.duplicate(values, excluding_id=record.id):
             raise ConflictError("A matching patient record already exists.")
@@ -51,7 +55,11 @@ class PatientService:
         await record.save(update_fields=("archived_at", "updated_at"))
 
     async def get_record(self, record_id: int, actor: UserRecord) -> MedicalRecord:
-        record = await self.repository.get(record_id)
+        record = (
+            await self.repository.get_any(record_id)
+            if actor.role == Role.SUPER_ADMIN
+            else await self.repository.get(record_id)
+        )
         if record is None:
             raise NotFoundError("Patient record not found.")
         if actor.role == Role.PATIENT and record.account_id != actor.id:

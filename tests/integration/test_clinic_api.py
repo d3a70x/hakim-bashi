@@ -21,6 +21,36 @@ pytestmark = pytest.mark.db
 
 
 @pytest.mark.asyncio
+async def test_admin_can_edit_archived_record(clinic_database: tuple[Settings, Path]) -> None:
+    settings, _ = clinic_database
+    async with running_client(clinic_app(settings)) as client:
+        login = await client.post(
+            "/api/v1/auth/admin/login",
+            json={"username": "rootadmin", "password": "test-admin-password-2026"},
+        )
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        body = {"first_name": "بیمار", "last_name": "نمونه"}
+        created = await client.post("/api/v1/patients", headers=headers, json=body)
+        path = f"/api/v1/patients/{created.json()['id']}"
+        assert (await client.delete(path, headers=headers)).status_code == 204
+        assert (await client.get(path, headers=headers)).json()["archived_at"]
+        edited = await client.put(path, headers=headers, json={**body, "last_name": "ویرایش"})
+        assert edited.status_code == 200
+        assert edited.json()["last_name"] == "ویرایش"
+        assert edited.json()["archived_at"]
+        exam = await client.post(
+            "/api/v1/examinations",
+            headers=headers,
+            json={
+                "patient_id": created.json()["id"],
+                "visit_type": "IN_PERSON",
+                "visit_at": datetime.now(UTC).isoformat(),
+            },
+        )
+        assert exam.status_code == 404
+
+
+@pytest.mark.asyncio
 async def test_patient_books_clinic_calendar_without_a_named_doctor(
     clinic_database: tuple[Settings, Path],
 ) -> None:

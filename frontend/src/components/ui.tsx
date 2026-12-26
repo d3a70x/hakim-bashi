@@ -40,6 +40,7 @@ export function DateField({ name, caption, initial, required, onChange }: { name
   const [value, setValue] = useState(initial ? jalali(initial) : '')
   const [open, setOpen] = useState(false)
   const [month, setMonth] = useState(() => jalaliMonthStart(initial || today()))
+  const [yearText, setYearText] = useState('')
   const input = useRef<HTMLInputElement>(null)
   function change(text: string) {
     setValue(text)
@@ -51,13 +52,30 @@ export function DateField({ name, caption, initial, required, onChange }: { name
       <input ref={input} name={name} dir="ltr" inputMode="numeric" placeholder="۱۴۰۵/۰۱/۰۱" required={required} value={value}
         onChange={(event) => change(event.target.value)} />
       <button type="button" className="icon-btn" aria-label="باز کردن تقویم شمسی" onClick={() => {
-        setMonth(jalaliMonthStart(gregorian(value) || today())); setOpen(true)
+        const selected = jalaliMonthStart(gregorian(value) || today())
+        setMonth(selected); setYearText(jalali(selected).slice(0, 4)); setOpen(true)
       }}><CalendarDays size={18}/></button>
     </span>
   </Field>
   {open && <Dialog title={caption} close={() => setOpen(false)}>
-    <div className="calendar-toolbar"><button type="button" className="icon-btn" aria-label="ماه قبل" onClick={() => setMonth(jalaliMonthStart(month, -1))}><ChevronRight size={20}/></button>
-      <h3>{monthLabel(month)}</h3><button type="button" className="icon-btn" aria-label="ماه بعد" onClick={() => setMonth(jalaliMonthStart(month, 1))}><ChevronLeft size={20}/></button></div>
+    <div className="calendar-toolbar"><button type="button" className="icon-btn" aria-label="ماه قبل" onClick={() => { const next = jalaliMonthStart(month, -1); setMonth(next); setYearText(jalali(next).slice(0, 4)) }}><ChevronRight size={20}/></button>
+      <h3>{monthLabel(month)}</h3><button type="button" className="icon-btn" aria-label="ماه بعد" onClick={() => { const next = jalaliMonthStart(month, 1); setMonth(next); setYearText(jalali(next).slice(0, 4)) }}><ChevronLeft size={20}/></button></div>
+    <div className="form-grid">
+      <Field label="سال شمسی"><input dir="ltr" inputMode="numeric" value={yearText} maxLength={4}
+        onChange={(event) => {
+          const text = ascii(event.target.value).replace(/\D/g, '')
+          setYearText(text)
+          if (text.length === 4) {
+            const next = gregorian(`${text}-${jalali(month).slice(5, 7)}-01`)
+            if (next) setMonth(next)
+          }
+        }}/></Field>
+      <Field label="ماه شمسی"><select value={jalali(month).slice(5, 7)} onChange={(event) => {
+        const next = gregorian(`${jalali(month).slice(0, 4)}-${event.target.value}-01`)
+        if (next) setMonth(next)
+      }}>{['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'].map((title, index) =>
+        <option key={title} value={String(index + 1).padStart(2, '0')}>{title}</option>)}</select></Field>
+    </div>
     <div className="calendar-weekdays">{weekdays.map((day) => <span className="weekday" key={day}><span>{day}</span><abbr title={day}>{day.slice(0, 1)}</abbr></span>)}</div>
     <div className="calendar-grid">{Array.from({ length: 42 }, (_, index) => {
       const day = addDays(weekStart(month), index)

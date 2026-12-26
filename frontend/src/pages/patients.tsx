@@ -107,7 +107,7 @@ export function RecordProfile() {
     <Panel className="profile-hero"><div className="profile-title"><span className="avatar"><UserRound size={25}/></span><div><h2>{nameOf(data)}</h2><bdi>{data.record_number}</bdi></div></div>
       <div className="actions">{clinical && !data.archived_at && <Link className="btn" to={`/admin/patients/${id}/examinations/new`}><FilePlus2 size={17}/> معاینه جدید</Link>}
         {!data.archived_at && <Link className="btn secondary" to={`/admin/calendar?patient=${id}`}>رزرو نوبت</Link>}
-        {!data.archived_at && <button className="btn secondary" onClick={() => setModal('edit')}>ویرایش اطلاعات</button>}</div></Panel>
+        {(!data.archived_at || role === 'SUPER_ADMIN') && <button className="btn secondary" onClick={() => setModal('edit')}>ویرایش اطلاعات</button>}</div></Panel>
     <nav className="tabs" aria-label="بخش‌های پرونده">{profileTabs.filter(([key]) => clinical || !['notes', 'prescriptions', 'visits', 'exams'].includes(key)).map(([key, title]) =>
       <button key={key} className={tab === key ? 'active' : ''} onClick={() => setParams({ tab: key })}>{title}</button>)}</nav>
     {tab === 'profile' && <Panel title="مشخصات فردی"><dl className="details">
