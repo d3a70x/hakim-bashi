@@ -4,7 +4,9 @@ import { timezone } from './config'
 const { isValidJalaaliDate, toGregorian, toJalaali } = persianCalendar
 
 export const number = new Intl.NumberFormat('fa-IR').format
-export const toman = (amount: number) => `${number(amount)} تومان`
+export const amountDigits = (value: string | number) => ascii(String(value)).replace(/\D/g, '')
+export const formatAmount = (value: string | number) => amountDigits(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
+export const toman = (amount: number) => `\u2066${formatAmount(amount)}\u2069 تومان`
 export const ascii = (value: string) => value.replace(/[۰-۹٠-٩]/g, (digit) =>
   String(digit.charCodeAt(0) - (digit >= '۰' ? 1776 : 1632)))
 export const mobile = (value: string) => ascii(value).trim().replace(/[\s()-]/g, '').replace(/^(?:0098|\+98|98)/, '0')
@@ -16,7 +18,7 @@ export function patientSearch(value: string) {
   }
   return clean
 }
-export const numeric = (value: string) => Number(ascii(value).replace(/[٬,]/g, ''))
+export const numeric = (value: string) => Number(ascii(value).replace(/[٬,\s]/g, ''))
 const dateOptions = { timeZone: timezone, calendar: 'persian' } as const
 const formatter = new Intl.DateTimeFormat('fa-IR', { ...dateOptions, dateStyle: 'medium' })
 const localHour = new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: '2-digit', hourCycle: 'h23' })

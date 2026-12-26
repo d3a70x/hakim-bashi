@@ -97,7 +97,7 @@ class RecommendationTemplate(Model):
 
     id = fields.IntField(primary_key=True)
     temperament = fields.CharEnumField(Temperament, max_length=20)
-    category = fields.CharEnumField(RecommendationCategory, max_length=32)
+    category = fields.CharField(max_length=32)
     text = fields.CharField(max_length=1000)
     active = fields.BooleanField(default=True)
     created_by = fields.ForeignKeyField("users.UserRecord", related_name="recommendation_templates")
@@ -119,7 +119,7 @@ class ExaminationRecommendation(Model):
     template = fields.ForeignKeyField(
         "clinical.RecommendationTemplate", related_name="selections", null=True
     )
-    category = fields.CharEnumField(RecommendationCategory, max_length=32)
+    category = fields.CharField(max_length=32)
     text = fields.CharField(max_length=1000)
     created_at = fields.DatetimeField(auto_now_add=True)
 
@@ -135,6 +135,17 @@ class MedicalProblemCategory(Model):
 
     class Meta(Model.Meta):
         table = "medical_problem_categories"
+
+
+class ClinicalOption(Model):
+    id = fields.IntField(primary_key=True)
+    kind = fields.CharField(max_length=20)
+    name = fields.CharField(max_length=120)
+    active = fields.BooleanField(default=True)
+
+    class Meta(Model.Meta):
+        table = "clinical_options"
+        unique_together = (("kind", "name"),)
 
 
 class ExaminationProblem(Model):
@@ -204,6 +215,7 @@ class PrescriptionItem(Model):
 
 
 __models__ = (
+    ClinicalOption,
     Examination,
     ExaminationAmendment,
     RecommendationTemplate,

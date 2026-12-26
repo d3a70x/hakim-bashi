@@ -26,6 +26,7 @@ const Records = page(records, (module) => module.Records), NewRecord = page(reco
 const Booking = page(appointments, (module) => module.Booking), AppointmentList = page(appointments, (module) => module.AppointmentList), Schedule = page(appointments, (module) => module.Schedule)
 const PatientDashboard = page(patient, (module) => module.PatientDashboard), Visits = page(patient, (module) => module.Visits), PatientPrescriptions = page(patient, (module) => module.PatientPrescriptions), PatientProfile = page(patient, (module) => module.PatientProfile), PatientBookingPage = page(patient, (module) => module.PatientBookingPage)
 const Examinations = page(clinical, (module) => module.Examinations), Examination = page(clinical, (module) => module.Examination), Prescription = page(clinical, (module) => module.Prescription), ClinicalSettings = page(clinical, (module) => module.ClinicalSettings)
+const ClinicalOptions = page(() => import('./pages/clinical-options'), (module) => module.ClinicalOptions)
 const Pharmacy = page(pharmacy, (module) => module.Pharmacy), MedicationDetail = page(pharmacy, (module) => module.MedicationDetail)
 const Invoices = page(billing, (module) => module.Invoices), InvoiceDetail = page(billing, (module) => module.InvoiceDetail)
 const managers = ['SUPER_ADMIN', 'DOCTOR']
@@ -60,6 +61,7 @@ function App() {
       <Route path="invoices" element={<Invoices/>}/><Route path="invoices/:id" element={<InvoiceDetail/>}/>
       <Route path="settings" element={only(managers, <ClinicSettings/>)}/><Route path="settings/staff" element={only(['SUPER_ADMIN'], <Staff/>)}/>
       <Route path="settings/temperaments" element={only(managers, <ClinicalSettings key="temperaments"/>)}/>
+      <Route path="settings/clinical-options/:kind" element={only(managers, <ClinicalOptions/>)}/>
       <Route path="settings/medical-problems" element={only(managers, <ClinicalSettings key="problems" problems/>)}/>
     </Route>
     <Route path="patient" element={<Guard patient><PatientLayout/></Guard>}>

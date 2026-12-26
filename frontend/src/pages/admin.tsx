@@ -5,7 +5,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { api, result, type Schema } from '../lib/api'
 import { addDays, date, label, mobile, number, time, today, toman, patientSearch } from '../lib/format'
 import { useIdentity } from '../components/session'
-import { ActionForm, Badge, Dialog, Empty, Field, int, Load, optional, Page, Pagination, Panel, SearchBox, Select, str, Table, useDebounce } from '../components/ui'
+import { ActionForm, Badge, Dialog, Empty, Field, int, Load, MoneyInput, optional, Page, Pagination, Panel, SearchBox, Select, str, Table, useDebounce } from '../components/ui'
 
 const dashboardMetrics = [
   ['today_appointments', 'نوبت‌های امروز', CalendarDays],
@@ -102,7 +102,9 @@ export function ClinicSettings() {
   const cache = useQueryClient()
   const settings = useQuery({ queryKey: ['settings'], queryFn: ({ signal }) => result(api.GET('/api/v1/admin/settings', { signal })) })
   const canEdit = identity?.role === 'SUPER_ADMIN' || identity?.role === 'DOCTOR'
-  return <Page title="تنظیمات مطب"><div className="actions settings-links"><Link className="btn secondary" to="/admin/schedule">برنامه کاری و تعطیلات</Link><Link className="btn secondary" to="/admin/settings/temperaments">مزاج‌ها و پرهیزات</Link><Link className="btn secondary" to="/admin/settings/medical-problems">مشکلات خاص</Link>{canEdit && <Link className="btn secondary" to="/admin/settings/staff">کارکنان و نقش‌ها</Link>}</div>
+  return <Page title="تنظیمات مطب"><div className="actions settings-links"><Link className="btn secondary" to="/admin/schedule">برنامه کاری و تعطیلات</Link><Link className="btn secondary" to="/admin/settings/temperaments">مزاج‌ها و پرهیزات</Link><Link className="btn secondary" to="/admin/settings/medical-problems">مشکلات خاص</Link>
+    {canEdit && <><Link className="btn secondary" to="/admin/settings/clinical-options/HISTORY">سوابق بیماری</Link><Link className="btn secondary" to="/admin/settings/clinical-options/SYMPTOM">علائم بیماری</Link><Link className="btn secondary" to="/admin/settings/clinical-options/GROUP">گروه‌های توصیه</Link></>}
+    {canEdit && <Link className="btn secondary" to="/admin/settings/staff">کارکنان و نقش‌ها</Link>}</div>
     <Panel title="اطلاعات و سیاست‌های مطب"><Load query={settings}>{(row) => canEdit ? <ActionForm warnUnsaved success="تنظیمات ذخیره شد." run={async (form) => {
       if (!confirm('تنظیمات جدید مطب ذخیره شود؟')) return
       await result(api.PATCH('/api/v1/admin/settings', { body: {
@@ -118,7 +120,7 @@ export function ClinicSettings() {
       <Field label="مدت نوبت (دقیقه)"><input name="duration" inputMode="numeric" defaultValue={row.appointment_duration_minutes} required/></Field>
       <Field label="مهلت لغو (ساعت)"><input name="cancel" inputMode="numeric" defaultValue={row.cancellation_hours} required/></Field>
       <Field label="مهلت جابه‌جایی (ساعت)"><input name="reschedule" inputMode="numeric" defaultValue={row.rescheduling_hours} required/></Field>
-      <Field label="هزینه ویزیت (تومان)"><input name="fee" inputMode="numeric" defaultValue={row.consultation_fee} required/></Field>
+      <Field label="هزینه ویزیت (تومان)"><MoneyInput name="fee" defaultValue={row.consultation_fee} required/></Field>
       <Field label="یادآوری پیش از نوبت (ساعت)"><input name="reminder" inputMode="numeric" defaultValue={row.sms_reminder_hours} required/></Field>
       <Field label="اندازهٔ چاپ"><Select name="paper" value={row.document_paper_size} options={['A4', 'A5']}/></Field>
       <label className="check"><input name="sms" type="checkbox" defaultChecked={row.sms_enabled}/> ارسال پیامک فعال باشد</label>

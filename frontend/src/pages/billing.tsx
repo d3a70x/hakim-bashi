@@ -6,7 +6,7 @@ import { api, result, type Schema } from '../lib/api'
 import { date, label, number, numeric, toman } from '../lib/format'
 import { PrintLayout } from '../components/layout'
 import { useIdentity } from '../components/session'
-import { ActionForm, Badge, Dialog, ErrorState, Field, int, Load, optional, Page, Pagination, Panel, Select, str, Table } from '../components/ui'
+import { ActionForm, Badge, Dialog, ErrorState, Field, int, Load, MoneyInput, optional, Page, Pagination, Panel, Pending, Select, str, Table } from '../components/ui'
 
 export function DocumentActions({ id, document: kind }: { id: number; document: 'invoice' | 'prescription' }) {
   const [preview, setPreview] = useState('')
@@ -44,9 +44,20 @@ export function PrescriptionItems({ items, showPrice, action }: { items: Prescri
 }
 const statuses = ['UNPAID', 'PARTIALLY_PAID', 'PAID', 'REFUNDED', 'CANCELLED'] as const
 const invoiceParam = (id: number) => ({ params: { path: { invoice_id: id } } })
-export function Invoices({ patient = false }: { patient?: boolean }) {
+function InvoiceCreateForm({ preset }: { preset: string | null }) {
   const cache = useQueryClient()
   const navigate = useNavigate()
+  const defaults = useQuery({ queryKey: ['settings', 'invoice-defaults'], staleTime: 0, refetchOnMount: 'always',
+    queryFn: ({ signal }) => result(api.GET('/api/v1/billing/invoice-defaults', { signal })) })
+  if (!defaults.isFetchedAfterMount) return <Pending/>
+  return <Load query={defaults}>{(values) => <ActionForm button="ایجاد صورتحساب" run={async (form) => {
+    const row = await result(api.POST('/api/v1/billing/invoices', { body: { prescription_id: int(form, 'prescription'), consultation_fee: int(form, 'fee') } }))
+    await cache.invalidateQueries({ queryKey: ['invoices'] }); navigate(`/admin/invoices/${row.id}`)
+  }}><Field label="شناسهٔ نسخهٔ نهایی"><input name="prescription" required inputMode="numeric" defaultValue={preset || ''}/></Field>
+    <Field label="هزینهٔ ویزیت (تومان)"><MoneyInput name="fee" required defaultValue={values.consultation_fee}/></Field>
+  </ActionForm>}</Load>
+}
+export function Invoices({ patient = false }: { patient?: boolean }) {
   const [params] = useSearchParams()
   const preset = params.get('prescription')
   const [create, setCreate] = useState(Boolean(preset))
@@ -61,16 +72,21 @@ export function Invoices({ patient = false }: { patient?: boolean }) {
           <Link className="text-link" to={`/${patient ? 'patient' : 'admin'}/invoices/${row.id}`}>مشاهدهٔ صورتحساب</Link>],
       }))}/><Pagination offset={offset} size={20} last={rows.length < 20} onChange={setOffset}/></>}</Load></Panel>
     {create && !patient && <Dialog title="ایجاد صورتحساب از نسخه" close={() => setCreate(false)}>
-      <ActionForm button="ایجاد صورتحساب" run={async (form) => {
-        const row = await result(api.POST('/api/v1/billing/invoices', { body: { prescription_id: int(form, 'prescription'), consultation_fee: int(form, 'fee'), discount: int(form, 'discount') } }))
-        await cache.invalidateQueries({ queryKey: ['invoices'] }); navigate(`/admin/invoices/${row.id}`)
-      }}><Field label="شناسهٔ نسخهٔ نهایی"><input name="prescription" required inputMode="numeric" defaultValue={preset || ''}/></Field>
-        <Field label="هزینهٔ ویزیت (تومان)"><input name="fee" required inputMode="numeric" defaultValue="۰"/></Field>
-        <Field label="تخفیف (تومان)"><input name="discount" required inputMode="numeric" defaultValue="۰"/></Field></ActionForm>
+      <InvoiceCreateForm preset={preset}/>
     </Dialog>}
   </Page>
 }
 const billingActions = { payment: 'ثبت پرداخت', refund: 'ثبت بازپرداخت', dispense: 'تأیید تحویل دارو', cancel: 'لغو صورتحساب' }
+function PaymentFields({ invoice }: { invoice: Schema<'InvoiceResponse'> }) {
+  const [discount, setDiscount] = useState(invoice.discount)
+  const editable = invoice.payments.length === 0
+  const balance = editable ? Math.max(0, invoice.total + invoice.discount - discount) : invoice.balance
+  return <>
+    {editable && <Field label="تخفیف (تومان)"><MoneyInput name="discount" defaultValue={invoice.discount} required
+      onChange={(event) => setDiscount(numeric(event.currentTarget.value))}/></Field>}
+    <Field label="مبلغ (تومان)"><MoneyInput key={balance} name="amount" defaultValue={balance} required/></Field>
+  </>
+}
 export function InvoiceDetail({ patient = false }: { patient?: boolean }) {
   const id = Number(useParams().id)
   const role = useIdentity()?.role
@@ -113,7 +129,8 @@ export function InvoiceDetail({ patient = false }: { patient?: boolean }) {
         const input = numeric(str(form, 'amount'))
         switch (action) {
           case 'payment': {
-            const payload = { amount: input, method: str(form, 'method') as Schema<'PaymentMethod'>, reference: optional(form, 'reference') }
+            const payload = { amount: input, discount: form.has('discount') ? int(form, 'discount') : undefined,
+              method: str(form, 'method') as Schema<'PaymentMethod'>, reference: optional(form, 'reference') }
             await result(api.POST('/api/v1/billing/invoices/{invoice_id}/payments', { ...invoiceParam(id), body: { ...payload, idempotency_key: idempotency(payload) } })); break
           }
           case 'refund': {
@@ -125,7 +142,8 @@ export function InvoiceDetail({ patient = false }: { patient?: boolean }) {
         }
         await Promise.all(['invoice', 'invoices', 'dashboard', 'medications'].map((name) => cache.invalidateQueries({ queryKey: [name] }))); setAction(undefined)
       }}>
-        {(action === 'payment' || action === 'refund') && <Field label="مبلغ (تومان)"><input name="amount" inputMode="numeric" defaultValue={action === 'payment' ? row.balance : row.paid} required/></Field>}
+        {action === 'payment' && <PaymentFields invoice={row}/>}
+        {action === 'refund' && <Field label="مبلغ (تومان)"><MoneyInput name="amount" defaultValue={row.paid} required/></Field>}
         {action === 'payment' && <><Field label="روش پرداخت"><Select name="method" options={['CASH', 'POS', 'BANK_TRANSFER']}/></Field><Field label="شماره مرجع"><input name="reference" dir="ltr"/></Field></>}
         {(action === 'refund' || action === 'cancel') && <Field label="دلیل"><textarea name="reason" required/></Field>}
         {action === 'dispense' && <p>با تأیید تحویل، موجودی اقلام این صورتحساب کم می‌شود.</p>}

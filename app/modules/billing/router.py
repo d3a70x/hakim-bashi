@@ -13,6 +13,7 @@ from app.modules.billing.models import Invoice, PaymentStatus
 from app.modules.billing.schemas import (
     InvoiceCancel,
     InvoiceCreate,
+    InvoiceDefaults,
     InvoiceItemResponse,
     InvoiceResponse,
     PaymentResponse,
@@ -80,6 +81,12 @@ def invoice_response(row: Invoice) -> InvoiceResponse:
     )
 
 
+@router.get("/invoice-defaults", tags=["Admin Billing"])
+async def invoice_defaults(service: AdminServiceDependency, _: Staff) -> InvoiceDefaults:
+    settings = await service.settings_record()
+    return InvoiceDefaults(consultation_fee=int(settings.consultation_fee))
+
+
 @router.post(
     "/invoices",
     tags=["Admin Billing"],
@@ -88,11 +95,15 @@ def invoice_response(row: Invoice) -> InvoiceResponse:
     responses=problem_documentation(404, 409),
 )
 async def create_invoice(
-    payload: InvoiceCreate, service: BillingServiceDependency, actor: Staff
+    payload: InvoiceCreate,
+    service: BillingServiceDependency,
+    actor: Staff,
+    admin_service: AdminServiceDependency,
 ) -> InvoiceResponse:
-    row = await service.create_invoice(
-        actor, payload.prescription_id, payload.consultation_fee, payload.discount
-    )
+    fee = payload.consultation_fee
+    if fee is None:
+        fee = int((await admin_service.settings_record()).consultation_fee)
+    row = await service.create_invoice(actor, payload.prescription_id, fee, payload.discount)
     return invoice_response(row)
 
 

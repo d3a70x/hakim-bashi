@@ -12,6 +12,9 @@ from app.modules.auth.models import Role, UserRecord
 from app.modules.clinical.dependencies import ClinicalServiceDependency
 from app.modules.clinical.models import Examination, Prescription
 from app.modules.clinical.schemas import (
+    ClinicalOptionKind,
+    ClinicalOptionResponse,
+    ClinicalOptionWrite,
     ExaminationAmendmentRequest,
     ExaminationResponse,
     ExaminationWrite,
@@ -22,6 +25,7 @@ from app.modules.clinical.schemas import (
     PrescriptionItemPatch,
     PrescriptionItemResponse,
     PrescriptionItemWrite,
+    PrescriptionListItem,
     PrescriptionResponse,
     ProblemCategoryPatch,
     ProblemCategoryResponse,
@@ -40,10 +44,59 @@ Manager = Annotated[
 ]
 
 
+@router.get("/clinical-options/{kind}", tags=["Admin Clinical Settings"])
+async def clinical_options(
+    kind: ClinicalOptionKind,
+    service: ClinicalServiceDependency,
+    _: Manager,
+    active_only: bool = True,
+) -> list[ClinicalOptionResponse]:
+    return [
+        ClinicalOptionResponse.model_validate(row)
+        for row in await service.options(kind, active_only)
+    ]
+
+
+@router.post("/clinical-options/{kind}", tags=["Admin Clinical Settings"], status_code=201)
+async def create_clinical_option(
+    kind: ClinicalOptionKind,
+    payload: ClinicalOptionWrite,
+    service: ClinicalServiceDependency,
+    _: Doctor,
+) -> ClinicalOptionResponse:
+    return ClinicalOptionResponse.model_validate(
+        await service.save_option(kind, payload.model_dump())
+    )
+
+
+@router.put("/clinical-options/{kind}/{option_id}", tags=["Admin Clinical Settings"])
+async def update_clinical_option(
+    kind: ClinicalOptionKind,
+    option_id: RecordID,
+    payload: ClinicalOptionWrite,
+    service: ClinicalServiceDependency,
+    _: Doctor,
+) -> ClinicalOptionResponse:
+    return ClinicalOptionResponse.model_validate(
+        await service.save_option(kind, payload.model_dump(), option_id)
+    )
+
+
+@router.delete(
+    "/clinical-options/{kind}/{option_id}", status_code=204, tags=["Admin Clinical Settings"]
+)
+async def remove_clinical_option(
+    kind: ClinicalOptionKind, option_id: RecordID, service: ClinicalServiceDependency, _: Doctor
+) -> Response:
+    await service.remove_option(kind, option_id)
+    return Response(status_code=204)
+
+
 def examination_response(row: Examination) -> ExaminationResponse:
     return ExaminationResponse(
         id=row.id,
         patient_id=row.patient_id,
+        patient_name=f"{row.patient.first_name} {row.patient.last_name}",
         doctor_id=row.doctor_id,
         appointment_id=row.appointment_id,
         visit_type=row.visit_type,
@@ -64,7 +117,6 @@ def examination_response(row: Examination) -> ExaminationResponse:
             jalali_date(row.follow_up_date) if row.follow_up_date is not None else None
         ),
         private_notes=row.private_notes,
-        patient_notes=row.patient_notes,
         status=row.status,
         problems=[
             {
@@ -102,7 +154,6 @@ def patient_exam_response(row: Examination) -> PatientExaminationResponse:
         follow_up_date_jalali=(
             jalali_date(row.follow_up_date) if row.follow_up_date is not None else None
         ),
-        patient_notes=row.patient_notes,
         problems=[
             {
                 "category": problem.category.name,
@@ -363,6 +414,28 @@ async def create_prescription(
     return prescription_response(
         await service.create_prescription(actor, payload.examination_id, payload.notes)
     )
+
+
+@router.get(
+    "/prescription-list", tags=["Admin Prescriptions"], response_model=list[PrescriptionListItem]
+)
+async def prescription_list(
+    service: ClinicalServiceDependency,
+    actor: Doctor,
+    patient_id: int | None = Query(default=None, gt=0),
+) -> list[PrescriptionListItem]:
+    return [
+        PrescriptionListItem(
+            id=row.id,
+            prescription_number=row.prescription_number,
+            patient_id=row.patient_id,
+            patient_name=f"{row.patient.first_name} {row.patient.last_name}",
+            examination_id=row.examination_id,
+            status=row.status.value,
+            created_at=row.created_at,
+        )
+        for row in await service.list_prescriptions(patient_id, actor)
+    ]
 
 
 @router.get(

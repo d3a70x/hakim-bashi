@@ -77,16 +77,34 @@ class BillingService:
                 raise ConflictError("This invoice cannot accept a payment.")
             existing = await self.repository.existing_payment(str(values["idempotency_key"]))
             if existing:
-                if existing.invoice_id != invoice.id:
+                if existing.invoice_id != invoice.id or existing.kind != PaymentKind.PAYMENT:
                     raise ConflictError("This payment idempotency key was already used.")
                 return await self.get_invoice(invoice_id, actor)
             paid = await self._paid(invoice_id)
+            discount = values.pop("discount", None)
+            if discount is not None and Decimal(discount) != invoice.discount:
+                if invoice.payments:
+                    raise ConflictError("Discount cannot change after a payment is recorded.")
+                invoice.total = invoice_total(
+                    invoice.consultation_fee, invoice.medication_subtotal, Decimal(discount)
+                )
+                invoice.discount = Decimal(discount)
+                await invoice.save(update_fields=("discount", "total"))
+                await self.repository.event(invoice.id, actor.id, "DISCOUNT_UPDATED", str(discount))
             amount = Decimal(int(values["amount"]))
+            if amount == 0 and invoice.total != 0:
+                raise BusinessRuleError(
+                    "Payment must be positive unless the invoice total is zero."
+                )
             if paid + amount > invoice.total:
                 raise BusinessRuleError("Payment cannot exceed the remaining invoice balance.")
             values.update({"invoice_id": invoice.id, "recorded_by_id": actor.id})
             await self.repository.add_payment(values)
-            invoice.status = PaymentStatus(payment_status(invoice.total, paid + amount))
+            invoice.status = (
+                PaymentStatus.PAID
+                if invoice.total == 0
+                else PaymentStatus(payment_status(invoice.total, paid + amount))
+            )
             await invoice.save(update_fields=("status",))
             await self.repository.event(invoice.id, actor.id, "PAYMENT_RECORDED", None)
         return await self.get_invoice(invoice_id, actor)

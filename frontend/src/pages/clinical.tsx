@@ -8,10 +8,12 @@ import { PrintLayout } from '../components/layout'
 import { useIdentity } from '../components/session'
 import { ActionForm, Badge, DateField, dateValue, Dialog, Empty, ErrorState, Field, int, Load, optional, optionalInt, Page, Panel, SearchBox, Select, str, Table, useDebounce } from '../components/ui'
 import { DocumentActions, PrescriptionItems } from './billing'
+import { OptionChecks, useClinicalOptions } from './clinical-options'
 
 const temperaments = ['DAMAVI', 'SAFRAVI', 'BALGHAMI', 'SODAVI'] as const
 const qualities = ['گرم و تر', 'گرم و خشک', 'سرد و تر', 'سرد و خشک']
 const recommendationCategories = ['DIETARY_RESTRICTION', 'DIETARY_RECOMMENDATION', 'LIFESTYLE'] as const
+const visitLabel = (value: string) => value === 'TELEPHONE' ? 'مجازی' : label(value)
 type Exam = Schema<'ExaminationResponse'>
 type Problem = Schema<'ProblemWrite'>
 type Recommendation = Schema<'RecommendationWrite'>
@@ -24,12 +26,14 @@ const lines = (form: FormData, key: string) => str(form, key).split('\n').map((l
 export function Examinations() {
   const role = useIdentity()?.role
   const canWrite = role === 'DOCTOR' || role === 'SUPER_ADMIN'
-  const navigate = useNavigate()
+  const [client, setClient] = useState('')
   const rows = useQuery({ queryKey: ['exams'], queryFn: ({ signal }) => result(api.GET('/api/v1/examinations', { signal })) })
+  const clients = new Map<number, string>()
+  for (const row of rows.data ?? []) clients.set(row.patient_id, row.patient_name)
   return <Page title="معاینه و صدور نسخه" actions={canWrite && <Link className="btn" to="/admin/patients"><FilePlus2 size={18}/> انتخاب بیمار برای معاینه</Link>}>
-    {canWrite && <Panel title="باز کردن نسخهٔ موجود"><ActionForm button="باز کردن نسخه" run={async (form) => navigate(`/admin/prescriptions/${int(form, 'id')}`)}><Field label="شناسهٔ نسخه"><input name="id" inputMode="numeric" required/></Field></ActionForm></Panel>}
-    <Panel title="معاینات"><Load query={rows}>{(items) => <Table headings={['بیمار', 'تاریخ ویزیت', 'نوع', 'وضعیت', 'پرونده']} rows={items.map((item) => ({
-      key: item.id, cells: [<Link to={`/admin/patients/${item.patient_id}`}>پروندهٔ {number(item.patient_id)}</Link>, date(item.visit_at), label(item.visit_type), <Badge value={item.status}/>, <Link to={`/admin/examinations/${item.id}`}>مشاهدهٔ معاینه</Link>],
+    <Panel><Field label="فیلتر بر اساس مراجع"><Select value={client} onChange={setClient} placeholder="همهٔ مراجعان" options={[...clients].map(([id, name]) => ({ value: String(id), title: name }))}/></Field></Panel>
+    <Panel title="معاینات"><Load query={rows}>{(items) => <Table headings={['نام مراجع', 'تاریخ ویزیت', 'نوع', 'وضعیت', 'عملیات']} rows={items.filter((item) => !client || String(item.patient_id) === client).map((item) => ({
+      key: item.id, cells: [<Link to={`/admin/patients/${item.patient_id}`}>{item.patient_name}</Link>, date(item.visit_at), visitLabel(item.visit_type), <Badge value={item.status}/>, <Link to={`/admin/examinations/${item.id}`}>مشاهدهٔ معاینه</Link>],
     }))}/>}</Load></Panel></Page>
 }
 function ExamForm({ patient, current }: { patient: number; current?: Exam }) {
@@ -43,32 +47,32 @@ function ExamForm({ patient, current }: { patient: number; current?: Exam }) {
     spinal_region: record.spinal_region as string | null, vertebrae: record.vertebrae as string | null,
     severity: record.severity as number | null, observations: record.observations as string | null, notes: record.notes as string | null,
   })) ?? [])
-  const [templateError, setTemplateError] = useState<unknown>(null)
-  const [templateBusy, setTemplateBusy] = useState(false)
+  const templates = useQuery({ queryKey: ['templates', primary], enabled: !!primary, queryFn: ({ signal }) =>
+    result(api.GET('/api/v1/temperament-templates', { signal, params: { query: { temperament: primary! } } })) })
+  const presets = templates.data ?? []
   const [visitAt] = useState(current?.visit_at ?? new Date().toISOString())
+  const [conditions, setConditions] = useState(current?.conditions ?? [])
+  const [symptoms, setSymptoms] = useState(current?.symptoms ?? [])
+  const histories = useClinicalOptions('HISTORY')
+  const symptomOptions = useClinicalOptions('SYMPTOM')
+  const groups = useClinicalOptions('GROUP')
+  const groupChoices = [...recommendationCategories, ...(groups.data ?? []).map((item) => ({ value: `GROUP_${item.id}`, title: item.name }))]
   const categories = useQuery({ queryKey: ['medical-categories', 'active'], queryFn: ({ signal }) => result(api.GET('/api/v1/problem-categories', { signal, params: { query: { active_only: true } } })) })
   function updateProblem(index: number, patch: Partial<Problem>) {
     setProblems((rows) => rows.map((row, position) => position === index ? { ...row, ...patch } : row))
   }
-  async function choose(temperament: Temperament) {
-    setPrimary(temperament); setTemplateError(null); setTemplateBusy(true)
-    try {
-      const templates = await cache.fetchQuery({ queryKey: ['templates', temperament], queryFn: ({ signal }) =>
-        result(api.GET('/api/v1/temperament-templates', { signal, params: { query: { temperament } } })) })
-      setRecommendations((rows) => [...rows, ...templates.filter((item) => item.active && !rows.some((row) =>
-        row.template_id === item.id || (row.category === item.category && row.text === item.text))).map((item) => ({
-        category: item.category, text: item.text, template_id: item.id,
-      }))])
-    } catch (error) { setTemplateError(error) } finally { setTemplateBusy(false) }
+  function choose(temperament: Temperament) {
+    if (primary !== temperament) setRecommendations((rows) => rows.filter((row) => !row.template_id))
+    setPrimary(temperament)
   }
   return <Panel title="اطلاعات معاینه"><ActionForm warnUnsaved button="ذخیرهٔ پیش‌نویس" success="پیش‌نویس ذخیره شد." run={async (form) => {
     const body: Schema<'ExaminationWrite'> = {
       patient_id: patient, appointment_id: current?.appointment_id ?? (Number(params.get('appointment')) || null),
       visit_type: str(form, 'visit_type'), visit_at: visitAt, reason: optional(form, 'reason'),
-      medical_history: lines(form, 'medical_history'), conditions: lines(form, 'conditions'), allergies: lines(form, 'allergies'), symptoms: lines(form, 'symptoms'),
+      medical_history: lines(form, 'medical_history'), conditions, allergies: lines(form, 'allergies'), symptoms,
       observations: optional(form, 'observations'), primary_temperament: primary,
       secondary_temperament: (optional(form, 'secondary') as Temperament | null), temperament_notes: optional(form, 'temperament_notes'),
-      diagnosis: optional(form, 'diagnosis'), private_notes: optional(form, 'private_notes'), patient_notes: optional(form, 'patient_notes'),
+      diagnosis: optional(form, 'diagnosis'), private_notes: optional(form, 'private_notes'),
       follow_up_date: dateValue(form, 'follow_up'), treatment_recommendations: recommendations.filter((item) => item.text.trim()), problems,
     }
     const row = current ? await result(api.PUT('/api/v1/examinations/{examination_id}', { ...examinationParam(current.id), body }))
@@ -77,26 +81,37 @@ function ExamForm({ patient, current }: { patient: number; current?: Exam }) {
     await cache.invalidateQueries({ queryKey: ['exams'] })
     if (!current) navigate(`/admin/examinations/${row.id}`, { replace: true })
   }}>
-    <div className="form-grid"><Field label="نوع مراجعه"><Select name="visit_type" value={current?.visit_type ?? params.get('type') ?? 'IN_PERSON'} options={['IN_PERSON', 'TELEPHONE']}/></Field>
+    <div className="form-grid"><Field label="نوع مراجعه"><Select name="visit_type" value={current?.visit_type ?? params.get('type') ?? 'IN_PERSON'} options={[{ value: 'IN_PERSON', title: 'حضوری' }, { value: 'TELEPHONE', title: 'مجازی' }]}/></Field>
       <Field label="زمان ثبت ویزیت"><input readOnly value={`${date(visitAt)} · ${time(visitAt)}`}/></Field>
       <Field label="علت مراجعه"><textarea name="reason" defaultValue={current?.reason ?? ''}/></Field>
       <Field label="شرح حال"><textarea name="medical_history" defaultValue={current?.medical_history.join('\n')}/></Field>
-      <Field label="سوابق بیماری"><textarea name="conditions" defaultValue={current?.conditions.join('\n')}/></Field>
       <Field label="حساسیت‌های دارویی"><textarea name="allergies" defaultValue={current?.allergies.join('\n')}/></Field>
-      <Field label="علائم بیمار"><textarea name="symptoms" defaultValue={current?.symptoms.join('\n')}/></Field>
       <Field label="مشاهدات پزشک"><textarea name="observations" defaultValue={current?.observations ?? ''}/></Field>
     </div>
+    {histories.isError && <ErrorState error={histories.error}/>}
+    <OptionChecks title="سوابق بیماری" options={histories.data ?? []} values={conditions} change={setConditions}/>
+    {symptomOptions.isError && <ErrorState error={symptomOptions.error}/>}
+    <OptionChecks title="علائم بیمار" options={symptomOptions.data ?? []} values={symptoms} change={setSymptoms}/>
     <section className="form-section"><h3>بررسی مزاج</h3><div className="temperament-grid">{temperaments.map((item, index) =>
       <button key={item} type="button" className={`temperament ${item.toLowerCase()} ${primary === item ? 'active' : ''}`}
-        aria-pressed={primary === item} disabled={templateBusy} onClick={() => void choose(item)}>
+        aria-pressed={primary === item} onClick={() => choose(item)}>
         <span className="temperament-symbol"><Stethoscope size={21}/></span><strong>{label(item)}</strong><small>{qualities[index]}</small>
       </button>)}</div>
-      {templateBusy && <p role="status">در حال دریافت توصیه‌های مطب…</p>}{templateError !== null && <ErrorState error={templateError}/>}
+      {templates.isFetching && <p role="status">در حال دریافت توصیه‌های مطب…</p>}{templates.isError && <ErrorState error={templates.error}/>}
       <div className="form-grid"><Field label="مزاج دوم"><Select name="secondary" value={current?.secondary_temperament ?? ''} options={[...temperaments]} placeholder="بدون مزاج دوم"/></Field>
         <Field label="یادداشت بررسی مزاج"><textarea name="temperament_notes" defaultValue={current?.temperament_notes ?? ''}/></Field></div></section>
     <section className="form-section"><div className="panel-heading"><h3>پرهیزات و تدابیر</h3><button type="button" className="btn secondary small" onClick={() =>
       setRecommendations([...recommendations, { category: 'DIETARY_RESTRICTION', text: '' }])}><Plus size={16}/> افزودن توصیه</button></div>
-      {recommendations.map((item, index) => <div className="inline-editor" key={index}><Field label="گروه توصیه"><Select value={item.category} options={[...recommendationCategories]} onChange={(value) => setRecommendations(recommendations.map((row, i) => i === index ? { category: value as Recommendation['category'], text: row.text } : row))}/></Field>
+      {groups.isError && <ErrorState error={groups.error}/>}
+      {presets.length > 0 && <div className="actions">{presets.map((preset) => {
+        const matches = (row: Recommendation) => row.template_id === preset.id || (row.category === preset.category && row.text === preset.text)
+        return <label className="check" key={preset.id}><input type="checkbox" checked={recommendations.some(matches)} onChange={(event) => {
+          setRecommendations((rows) => event.target.checked
+            ? [...rows, { category: preset.category, text: preset.text, template_id: preset.id }]
+            : rows.filter((row) => !matches(row)))
+        }}/>{preset.text}</label>
+      })}</div>}
+      {recommendations.map((item, index) => <div className="inline-editor" key={index}><Field label="گروه توصیه"><Select value={item.category} options={groupChoices} onChange={(value) => setRecommendations(recommendations.map((row, i) => i === index ? { category: value, text: row.text } : row))}/></Field>
         <Field label="متن توصیه"><textarea value={item.text} required maxLength={1000} onChange={(event) => setRecommendations(recommendations.map((row, i) => i === index ? { category: row.category, text: event.target.value } : row))}/></Field>
         <button type="button" className="icon-btn danger-text" aria-label="حذف توصیه" onClick={() => setRecommendations(recommendations.filter((_, i) => i !== index))}><Trash2 size={18}/></button></div>)}
     </section>
@@ -118,7 +133,6 @@ function ExamForm({ patient, current }: { patient: number; current?: Exam }) {
         </div></div>)}</section>
     <section className="form-section form-grid"><Field label="تشخیص پزشک"><textarea name="diagnosis" defaultValue={current?.diagnosis ?? ''}/></Field>
       <Field label="یادداشت خصوصی پزشک"><textarea name="private_notes" defaultValue={current?.private_notes ?? ''}/></Field>
-      <Field label="یادداشت قابل مشاهده برای بیمار"><textarea name="patient_notes" defaultValue={current?.patient_notes ?? ''}/></Field>
       <DateField caption="تاریخ مراجعهٔ بعدی" name="follow_up" initial={current?.follow_up_date}/></section>
   </ActionForm></Panel>
 }
@@ -127,42 +141,63 @@ export function Examination({ create = false }: { create?: boolean }) {
   const currentId = Number(id)
   const role = useIdentity()?.role
   const canEdit = role === 'DOCTOR' || role === 'SUPER_ADMIN'
+  const groups = useClinicalOptions('GROUP', true)
+  const groupLabel = (key: string) => groups.data?.find((item) => `GROUP_${item.id}` === key)?.name ?? label(key)
   const query = useQuery({ queryKey: ['examination', currentId], enabled: !create, queryFn: ({ signal }) =>
     result(api.GET('/api/v1/examinations/{examination_id}', { ...examinationParam(currentId), signal })) })
+  const prescriptions = useQuery({ queryKey: ['examination-prescriptions', currentId], enabled: !create && canEdit && !!query.data,
+    queryFn: ({ signal }) => result(api.GET('/api/v1/prescriptions', { signal, params: { query: { examination_id: currentId } } })) })
   const patient = create ? currentId : query.data?.patient_id
   const record = useQuery({ queryKey: ['record', patient], enabled: Boolean(patient), queryFn: ({ signal }) =>
     result(api.GET('/api/v1/patients/{record_id}', { signal, params: { path: { record_id: patient! } } })) })
-  const [action, setAction] = useState<'finalize' | 'prescription' | 'amend'>()
+  const [action, setAction] = useState<'finalize' | 'amend'>()
   const cache = useQueryClient()
   const navigate = useNavigate()
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState<unknown>(null)
   const recorded = [record.data?.first_name, record.data?.last_name].filter(Boolean).join(' ')
   return <Page title={create ? 'معاینهٔ جدید' : 'پروندهٔ معاینه'} actions={patient && <Link className="btn secondary" to={`/admin/patients/${patient}`}>پروندهٔ بیمار</Link>}>
     {recorded && <Panel className="sticky-record"><div className="profile-title"><span className="avatar"><Stethoscope size={23}/></span><div><h2>{recorded}</h2><bdi>{record.data?.record_number}</bdi></div></div>{query.data && <Badge value={query.data.status}/>}</Panel>}
     {create ? <ExamForm patient={currentId}/> : <Load query={query}>{(row) => <>
       {row.status === 'DRAFT' && canEdit ? <ExamForm patient={row.patient_id} current={row}/> : <Panel title="شرح ویزیت">
-        <dl className="details">{[['زمان', date(row.visit_at)], ['نوع مراجعه', label(row.visit_type)], ['علت مراجعه', row.reason], ['تشخیص پزشک', row.diagnosis],
-          ['مزاج', label(row.primary_temperament)], ['یادداشت قابل مشاهده', row.patient_notes], ['تاریخ پیگیری', date(row.follow_up_date)],
+        <dl className="details">{[['زمان', date(row.visit_at)], ['نوع مراجعه', visitLabel(row.visit_type)], ['علت مراجعه', row.reason],
+          ['سوابق بیماری', row.conditions.join('، ')], ['علائم بیماری', row.symptoms.join('، ')], ['تشخیص پزشک', row.diagnosis],
+          ['مزاج', label(row.primary_temperament)], ['تاریخ پیگیری', date(row.follow_up_date)],
           ...(canEdit ? [['یادداشت خصوصی پزشک', row.private_notes]] : [])].map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value || '—'}</dd></div>)}</dl>
-        {row.treatment_recommendations.map((item, index) => <p key={index}>{label(item.category)} · {item.text}</p>)}
+        {row.treatment_recommendations.map((item, index) => <p key={index}>{groupLabel(item.category)} · {item.text}</p>)}
       </Panel>}
       {canEdit && <Panel title="اقدامات معاینه"><div className="actions">{row.status === 'DRAFT'
         ? <button className="btn" onClick={() => setAction('finalize')}>نهایی کردن معاینه</button>
-        : <><button className="btn" onClick={() => setAction('prescription')}>ایجاد نسخه</button><button className="btn secondary" onClick={() => setAction('amend')}>اصلاح معاینه</button></>}</div></Panel>}
-      {action && <Dialog title={action === 'finalize' ? 'نهایی کردن معاینه' : action === 'prescription' ? 'ایجاد نسخه' : 'اصلاح معاینهٔ نهایی'} close={() => setAction(undefined)}>
+        : <><button className="btn" disabled={creating} onClick={async () => {
+          setCreating(true); setCreateError(null)
+          try {
+            const rx = await result(api.POST('/api/v1/prescriptions', { body: { examination_id: row.id } }))
+            await cache.invalidateQueries({ queryKey: ['examination-prescriptions', row.id] })
+            navigate(`/admin/prescriptions/${rx.id}`)
+          } catch (error) { setCreateError(error) } finally { setCreating(false) }
+        }}>ایجاد نسخه</button><button className="btn secondary" onClick={() => setAction('amend')}>اصلاح معاینه</button></>}</div>
+        {createError !== null && <ErrorState error={createError}/>}</Panel>}
+      {canEdit && <Panel title="نسخه‌های این معاینه"><Load query={prescriptions}>{(items) => items.length
+        ? <div>{items.map((rx) => <section className="form-section" key={rx.id}>
+          <div className="panel-heading"><span>{date(rx.created_at)} · <Badge value={rx.status}/></span>
+            <Link className="btn secondary small" to={`/admin/prescriptions/${rx.id}`}>مشاهده و مدیریت نسخه</Link></div>
+          {rx.notes && <p>{rx.notes}</p>}
+          {rx.items.length ? <Table headings={['دارو', 'تعداد', 'مقدار مصرف', 'دفعات مصرف', 'زمان و مدت', 'دستور مصرف']} rows={rx.items.map((item) => ({
+            key: item.id, cells: [item.medication_name, number(item.quantity), item.dosage, item.frequency || '—',
+              [item.timing, item.duration_days ? `${number(item.duration_days)} روز` : null].filter(Boolean).join(' · ') || '—',
+              [item.administration_method, item.instructions].filter(Boolean).join(' · ') || '—'],
+          }))}/> : <Empty text="هنوز دارویی به نسخه اضافه نشده است."/>}
+        </section>)}</div> : <Empty text="برای این معاینه نسخه‌ای ثبت نشده است."/>}</Load></Panel>}
+      {action && <Dialog title={action === 'finalize' ? 'نهایی کردن معاینه' : 'اصلاح معاینهٔ نهایی'} close={() => setAction(undefined)}>
         <ActionForm button="تأیید" run={async (form) => {
-          if (action === 'prescription') {
-            const rx = await result(api.POST('/api/v1/prescriptions', { body: { examination_id: row.id, notes: optional(form, 'notes') } }))
-            navigate(`/admin/prescriptions/${rx.id}`); return
-          }
           if (action === 'finalize') await result(api.POST('/api/v1/examinations/{examination_id}/finalize', examinationParam(row.id)))
           else await result(api.POST('/api/v1/examinations/{examination_id}/amend', { ...examinationParam(row.id), body: {
-            reason: str(form, 'reason'), diagnosis: optional(form, 'diagnosis'), patient_notes: optional(form, 'notes'),
+            reason: str(form, 'reason'), diagnosis: optional(form, 'diagnosis'),
           } }))
           await Promise.all([cache.invalidateQueries({ queryKey: ['examination', row.id] }), cache.invalidateQueries({ queryKey: ['exams'] })]); setAction(undefined)
         }}>
           {action === 'finalize' && <p>تشخیص، مشکلات و توصیه‌ها را مرور کرده‌اید و پیش‌نویس را ذخیره کرده‌اید؟</p>}
           {action === 'amend' && <><Field label="دلیل اصلاح"><textarea name="reason" required/></Field><Field label="تشخیص پزشک"><textarea name="diagnosis" defaultValue={row.diagnosis ?? ''}/></Field></>}
-          {action !== 'finalize' && <Field label="یادداشت برای بیمار"><textarea name="notes" defaultValue={action === 'amend' ? row.patient_notes ?? '' : ''}/></Field>}
         </ActionForm></Dialog>}
     </>}</Load>}
   </Page>
@@ -194,11 +229,24 @@ export function Prescription() {
   const delayed = useDebounce(search)
   const query = useQuery({ queryKey: ['prescription', id], queryFn: ({ signal }) =>
     result(api.GET('/api/v1/prescriptions/{prescription_id}', { ...prescriptionParam(id), signal })) })
+  const examId = query.data?.examination_id
+  const exam = useQuery({ queryKey: ['prescription-examination', examId], enabled: !!examId && query.data?.status === 'FINALIZED',
+    queryFn: ({ signal }) => result(api.GET('/api/v1/examinations/{examination_id}', { ...examinationParam(examId!), signal })) })
+  const groups = useClinicalOptions('GROUP', true)
+  const recommendations = exam.data?.treatment_recommendations ?? []
+  const recommendationList = <>{recommendations.length > 0 && <section className="form-section"><h3>پرهیزات و تدابیر</h3>
+    <ul>{recommendations.map((item, index) => <li key={index}>
+      {groups.data?.find((group) => `GROUP_${group.id}` === item.category)?.name ?? label(item.category)} · {item.text}
+    </li>)}</ul></section>}</>
   const options = useQuery({ queryKey: ['medications', 'prescription', delayed], enabled: Boolean(delayed) && query.data?.status === 'DRAFT',
     queryFn: ({ signal }) => result(api.GET('/api/v1/pharmacy/medications', { signal, params: { query: { search: delayed, active: true, limit: 12 } } })) })
-  const refresh = () => cache.invalidateQueries({ queryKey: ['prescription', id] })
+  const refresh = () => Promise.all([
+    cache.invalidateQueries({ queryKey: ['prescription', id] }),
+    cache.invalidateQueries({ queryKey: ['examination-prescriptions'] }),
+  ])
   return <Page title="نسخهٔ پزشکی"><Load query={query}>{(row) => <>
     <Panel title={`نسخهٔ ${date(row.created_at)}`} actions={<Badge value={row.status}/>}>
+      <Link className="btn secondary" to={`/admin/examinations/${row.examination_id}`}>بازگشت به معاینه</Link>
       <p><bdi>{row.prescription_number}</bdi> · شناسهٔ نسخه {number(row.id)}</p>
       {row.notes && <p>{row.notes}</p>}
       <PrescriptionItems items={row.items} showPrice action={row.status === 'DRAFT' ? (item) => <div className="row-actions">
@@ -206,7 +254,8 @@ export function Prescription() {
         <button className="text-link" onClick={() => setEditing(item)}>ویرایش دستور مصرف</button>
         <button className="text-link" onClick={() => { setEditing(item); setAction('restore') }}>بازنشانی پیش‌فرض</button>
         <button className="text-link danger-text" onClick={() => { setEditing(item); setAction('remove') }}>حذف دارو</button></div> : undefined}/>
-      {row.status === 'FINALIZED' && <><DocumentActions id={id} document="prescription"/><div className="print-only"><PrintLayout title="نسخهٔ پزشکی"><p><bdi>{row.prescription_number}</bdi> · {date(row.created_at)}</p><PrescriptionItems items={row.items}/>{row.notes && <p>{row.notes}</p>}</PrintLayout></div>
+      {row.status === 'FINALIZED' && <><Load query={exam}>{() => <>{recommendationList}<DocumentActions id={id} document="prescription"/>
+        <div className="print-only"><PrintLayout title="نسخهٔ پزشکی"><p><bdi>{row.prescription_number}</bdi> · {date(row.created_at)}</p><PrescriptionItems items={row.items}/>{recommendationList}{row.notes && <p>{row.notes}</p>}</PrintLayout></div></>}</Load>
         <div className="actions"><Link className="btn" to={`/admin/invoices?prescription=${id}`}>ایجاد صورتحساب</Link><Link className="btn secondary" to={`/admin/examinations/${row.examination_id}`}>مشاهدهٔ معاینه</Link></div></>}
     </Panel>
     {row.status === 'DRAFT' && <><Panel title="افزودن دارو"><SearchBox placeholder="جست‌وجوی دارو در داروخانه" value={search} onChange={setSearch}/>
@@ -243,6 +292,8 @@ export function Prescription() {
 
 export function ClinicalSettings({ problems = false }: { problems?: boolean }) {
   const cache = useQueryClient()
+  const groups = useClinicalOptions('GROUP')
+  const groupChoices = [...recommendationCategories, ...(groups.data ?? []).map((item) => ({ value: `GROUP_${item.id}`, title: item.name }))]
   const [template, setTemplate] = useState<Schema<'TemplateResponse'>>()
   const [category, setCategory] = useState<Schema<'ProblemCategoryResponse'>>()
   const templates = useQuery({ queryKey: ['templates', 'all'], enabled: !problems, queryFn: ({ signal }) =>
@@ -272,11 +323,11 @@ export function ClinicalSettings({ problems = false }: { problems?: boolean }) {
       }))}/>}</Load></Panel></> : <><Panel title={template ? 'ویرایش الگو' : 'افزودن الگوی توصیه'}>
         <ActionForm key={template?.id ?? 'new'} button={template ? 'ذخیرهٔ الگو' : 'ثبت الگو'} success="الگوی توصیه ذخیره شد." run={saveTemplate}>
           <div className="form-grid"><Field label="مزاج"><Select name="temperament" value={template?.temperament} options={[...temperaments]}/></Field>
-            <Field label="گروه توصیه"><Select name="category" value={template?.category} options={[...recommendationCategories]}/></Field></div>
+            <Field label="گروه توصیه"><Select name="category" value={template?.category} options={groupChoices}/></Field></div>
           <Field label="متن الگو"><textarea name="text" defaultValue={template?.text ?? ''} required maxLength={1000}/></Field>
           <label className="check"><input name="active" type="checkbox" defaultChecked={template?.active ?? true}/> فعال</label>
         </ActionForm></Panel><Panel title="الگوهای ثبت‌شده"><Load query={templates}>{(rows) => <Table headings={['مزاج', 'دسته', 'متن', 'وضعیت', 'عملیات']} rows={rows.map((row) => ({
-          key: row.id, cells: [label(row.temperament), label(row.category), row.text, <Badge value={row.active ? 'فعال' : 'غیرفعال'}/>, <button className="text-link" onClick={() => setTemplate(row)}>ویرایش الگو</button>],
+          key: row.id, cells: [label(row.temperament), (groups.data ?? []).find((item) => `GROUP_${item.id}` === row.category)?.name ?? label(row.category), row.text, <Badge value={row.active ? 'فعال' : 'غیرفعال'}/>, <button className="text-link" onClick={() => setTemplate(row)}>ویرایش الگو</button>],
         }))}/>}</Load></Panel></>}
   </Page>
 }

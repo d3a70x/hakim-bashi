@@ -10,13 +10,18 @@ from app.modules.billing.models import PaymentMethod, PaymentStatus
 class InvoiceCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     prescription_id: int = Field(gt=0)
-    consultation_fee: int = Field(default=0, ge=0, le=9_000_000_000_000)
-    discount: int = Field(default=0, ge=0, le=9_000_000_000_000)
+    consultation_fee: int | None = Field(default=None, ge=0, le=9_000_000_000_000)
+    discount: int = Field(default_factory=int, ge=0, le=9_000_000_000_000)
+
+
+class InvoiceDefaults(BaseModel):
+    consultation_fee: int
 
 
 class PaymentWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    amount: int = Field(gt=0, le=9_000_000_000_000)
+    amount: int = Field(ge=0, le=9_000_000_000_000)
+    discount: int | None = Field(default=None, ge=0, le=9_000_000_000_000)
     method: PaymentMethod
     reference: str | None = Field(default=None, max_length=120)
     idempotency_key: str = Field(min_length=8, max_length=120)

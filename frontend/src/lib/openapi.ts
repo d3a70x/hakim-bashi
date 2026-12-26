@@ -697,6 +697,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clinical-options/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Clinical Options */
+        get: operations["clinical_options_api_v1_clinical_options__kind__get"];
+        put?: never;
+        /** Create Clinical Option */
+        post: operations["create_clinical_option_api_v1_clinical_options__kind__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinical-options/{kind}/{option_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Clinical Option */
+        put: operations["update_clinical_option_api_v1_clinical_options__kind___option_id__put"];
+        post?: never;
+        /** Remove Clinical Option */
+        delete: operations["remove_clinical_option_api_v1_clinical_options__kind___option_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/examinations": {
         parameters: {
             query?: never;
@@ -868,6 +904,23 @@ export interface paths {
         put?: never;
         /** Create Prescription */
         post: operations["create_prescription_api_v1_prescriptions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prescription-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Prescription List */
+        get: operations["prescription_list_api_v1_prescription_list_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1141,6 +1194,23 @@ export interface paths {
         };
         /** Medication History */
         get: operations["medication_history_api_v1_pharmacy_medications__medication_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/invoice-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invoice Defaults */
+        get: operations["invoice_defaults_api_v1_billing_invoice_defaults_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1598,6 +1668,30 @@ export interface components {
              */
             updated_at: string;
         };
+        /** ClinicalOptionResponse */
+        ClinicalOptionResponse: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "HISTORY" | "SYMPTOM" | "GROUP";
+            /** Name */
+            name: string;
+            /** Active */
+            active: boolean;
+        };
+        /** ClinicalOptionWrite */
+        ClinicalOptionWrite: {
+            /** Name */
+            name: string;
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+        };
         /** CloseDayConflicts */
         CloseDayConflicts: {
             /** Date Iso */
@@ -1674,8 +1768,6 @@ export interface components {
         ExaminationAmendmentRequest: {
             /** Reason */
             reason: string;
-            /** Patient Notes */
-            patient_notes?: string | null;
             /** Diagnosis */
             diagnosis?: string | null;
             /** Treatment Recommendations */
@@ -1687,6 +1779,8 @@ export interface components {
             id: number;
             /** Patient Id */
             patient_id: number;
+            /** Patient Name */
+            patient_name: string;
             /** Doctor Id */
             doctor_id: number;
             /** Appointment Id */
@@ -1726,8 +1820,6 @@ export interface components {
             follow_up_date_jalali?: string | null;
             /** Private Notes */
             private_notes: string | null;
-            /** Patient Notes */
-            patient_notes: string | null;
             status: components["schemas"]["ExaminationStatus"];
             /** Problems */
             problems: {
@@ -1783,8 +1875,6 @@ export interface components {
             follow_up_date?: string | null;
             /** Private Notes */
             private_notes?: string | null;
-            /** Patient Notes */
-            patient_notes?: string | null;
             /** Problems */
             problems?: components["schemas"]["ProblemWrite"][];
         };
@@ -1816,16 +1906,15 @@ export interface components {
         InvoiceCreate: {
             /** Prescription Id */
             prescription_id: number;
-            /**
-             * Consultation Fee
-             * @default 0
-             */
+            /** Consultation Fee */
+            consultation_fee?: number | null;
+            /** Discount */
+            discount?: number;
+        };
+        /** InvoiceDefaults */
+        InvoiceDefaults: {
+            /** Consultation Fee */
             consultation_fee: number;
-            /**
-             * Discount
-             * @default 0
-             */
-            discount: number;
         };
         /** InvoiceItemResponse */
         InvoiceItemResponse: {
@@ -1964,8 +2053,6 @@ export interface components {
         };
         /** MedicationWrite */
         MedicationWrite: {
-            /** Code */
-            code: string;
             /** Name */
             name: string;
             /** Category Id */
@@ -1991,7 +2078,7 @@ export interface components {
             /** Default Dosage */
             default_dosage: string;
             /** Default Frequency */
-            default_frequency: string;
+            default_frequency?: string;
             /** Default Timing */
             default_timing?: string | null;
             /** Default Duration Days */
@@ -2070,8 +2157,6 @@ export interface components {
             follow_up_date: string | null;
             /** Follow Up Date Jalali */
             follow_up_date_jalali?: string | null;
-            /** Patient Notes */
-            patient_notes: string | null;
             /** Problems */
             problems: {
                 [key: string]: unknown;
@@ -2273,6 +2358,8 @@ export interface components {
         PaymentWrite: {
             /** Amount */
             amount: number;
+            /** Discount */
+            discount?: number | null;
             method: components["schemas"]["PaymentMethod"];
             /** Reference */
             reference?: string | null;
@@ -2346,6 +2433,26 @@ export interface components {
             administration_method?: string | null;
             /** Instructions */
             instructions?: string | null;
+        };
+        /** PrescriptionListItem */
+        PrescriptionListItem: {
+            /** Id */
+            id: number;
+            /** Prescription Number */
+            prescription_number: string;
+            /** Patient Id */
+            patient_id: number;
+            /** Patient Name */
+            patient_name: string;
+            /** Examination Id */
+            examination_id: number;
+            /** Status */
+            status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** PrescriptionResponse */
         PrescriptionResponse: {
@@ -2435,14 +2542,10 @@ export interface components {
              */
             status: "ready";
         };
-        /**
-         * RecommendationCategory
-         * @enum {string}
-         */
-        RecommendationCategory: "DIETARY_RESTRICTION" | "DIETARY_RECOMMENDATION" | "LIFESTYLE";
         /** RecommendationWrite */
         RecommendationWrite: {
-            category: components["schemas"]["RecommendationCategory"];
+            /** Category */
+            category: string;
             /** Text */
             text: string;
             /** Template Id */
@@ -2601,7 +2704,8 @@ export interface components {
         /** TemplatePatch */
         TemplatePatch: {
             temperament?: components["schemas"]["Temperament"] | null;
-            category?: components["schemas"]["RecommendationCategory"] | null;
+            /** Category */
+            category?: string | null;
             /** Text */
             text?: string | null;
             /** Active */
@@ -2612,7 +2716,8 @@ export interface components {
             /** Id */
             id: number;
             temperament: components["schemas"]["Temperament"];
-            category: components["schemas"]["RecommendationCategory"];
+            /** Category */
+            category: string;
             /** Text */
             text: string;
             /** Active */
@@ -2621,7 +2726,8 @@ export interface components {
         /** TemplateWrite */
         TemplateWrite: {
             temperament: components["schemas"]["Temperament"];
-            category: components["schemas"]["RecommendationCategory"];
+            /** Category */
+            category: string;
             /** Text */
             text: string;
             /**
@@ -5636,6 +5742,228 @@ export interface operations {
             };
         };
     };
+    clinical_options_api_v1_clinical_options__kind__get: {
+        parameters: {
+            query?: {
+                active_only?: boolean;
+            };
+            header?: never;
+            path: {
+                kind: "HISTORY" | "SYMPTOM" | "GROUP";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicalOptionResponse"][];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    create_clinical_option_api_v1_clinical_options__kind__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "HISTORY" | "SYMPTOM" | "GROUP";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClinicalOptionWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicalOptionResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    update_clinical_option_api_v1_clinical_options__kind___option_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "HISTORY" | "SYMPTOM" | "GROUP";
+                option_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClinicalOptionWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicalOptionResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    remove_clinical_option_api_v1_clinical_options__kind___option_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "HISTORY" | "SYMPTOM" | "GROUP";
+                option_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
     list_examinations_api_v1_examinations_get: {
         parameters: {
             query?: {
@@ -6529,6 +6857,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrescriptionResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    prescription_list_api_v1_prescription_list_get: {
+        parameters: {
+            query?: {
+                patient_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionListItem"][];
                 };
             };
             /** @description Unprocessable Entity */
@@ -7568,6 +7949,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    invoice_defaults_api_v1_billing_invoice_defaults_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDefaults"];
                 };
             };
             /** @description Unprocessable Entity */

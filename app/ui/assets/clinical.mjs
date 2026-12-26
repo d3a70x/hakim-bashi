@@ -67,7 +67,6 @@ export async function examination({ view, api, params, go }) {
         ["یافته‌های معاینه", "observations"],
         ["یادداشت بررسی مزاج", "temperament_notes"],
         ["تشخیص", "diagnosis"],
-        ["یادداشت قابل مشاهده برای بیمار", "patient_notes"],
         ["یادداشت خصوصی پزشک", "private_notes"],
     ];
     const arrays = new Set([
@@ -324,13 +323,7 @@ export async function examination({ view, api, params, go }) {
                 }) +
                     field("تشخیص", "diagnosis", exam.diagnosis, {
                         type: "textarea",
-                    }) +
-                    field(
-                        "یادداشت بیمار",
-                        "patient_notes",
-                        exam.patient_notes,
-                        { type: "textarea" },
-                    ),
+                    }),
                 "ثبت اصلاحیه",
                 async (input) => {
                     await api.json(`/examinations/${id}/amend`, {
@@ -341,22 +334,13 @@ export async function examination({ view, api, params, go }) {
                     go(location.hash.slice(1), true);
                 },
             );
-        useActions(view, () =>
-            edit(
-                "ایجاد نسخه",
-                field("توضیحات پزشک (اختیاری)", "notes", "", {
-                    type: "textarea",
-                }),
-                "ایجاد نسخه",
-                async ({ notes }) => {
-                    const row = await api.json("/prescriptions", {
-                        method: "POST",
-                        body: { examination_id: id, notes: blank(notes) },
-                    });
-                    go(`/staff/prescription?id=${row.id}`);
-                },
-            ),
-        );
+        useActions(view, async () => {
+            const row = await api.json("/prescriptions", {
+                method: "POST",
+                body: { examination_id: id },
+            });
+            go(`/staff/prescription?id=${row.id}`);
+        });
     }
 }
 function instructionFields(item) {
@@ -497,12 +481,7 @@ export async function prescription({ view, api, params, go }) {
                     "consultation_fee",
                     clinic.consultation_fee,
                     { type: "number", min: 0, required: true },
-                ) +
-                    field("تخفیف (تومان)", "discount", 0, {
-                        type: "number",
-                        min: 0,
-                        required: true,
-                    }),
+                ),
                 "صدور",
                 async (input) => {
                     const invoice = await api.json("/billing/invoices", {
@@ -510,7 +489,6 @@ export async function prescription({ view, api, params, go }) {
                         body: {
                             prescription_id: id,
                             consultation_fee: Number(input.consultation_fee),
-                            discount: Number(input.discount),
                         },
                     });
                     notify("صورتحساب صادر شد.");

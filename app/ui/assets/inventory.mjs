@@ -401,6 +401,9 @@ export async function invoice({ view, api, params, go, path, role }) {
                     min: 1,
                     max: pay ? row.balance : row.paid,
                 }) +
+                    (pay && row.payments.length === 0
+                        ? field("تخفیف (تومان)", "discount", row.discount, { type: "number", min: 0, required: true })
+                        : "") +
                     (pay
                         ? field("روش پرداخت", "method", "POS", {
                               options: Object.entries(methods),
@@ -423,6 +426,7 @@ export async function invoice({ view, api, params, go, path, role }) {
                         amount: Number(input.amount),
                         idempotency_key: key,
                     };
+                    if (input.discount !== undefined) body.discount = Number(input.discount);
                     if (pay) body.reference = blank(input.reference);
                     await api.json(`${base}/${pay ? "payments" : "refund"}`, {
                         method: "POST",

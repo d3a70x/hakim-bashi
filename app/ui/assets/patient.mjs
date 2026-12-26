@@ -388,7 +388,6 @@ export async function visits({ view, api, path }) {
                   ["علت مراجعه", row.reason],
                   ["نتیجه معاینه", row.observations],
                   ["تشخیص", row.diagnosis],
-                  ["یادداشت پزشک", row.patient_notes],
                   [
                       "تاریخ پیگیری",
                       row.follow_up_date ? date(row.follow_up_date) : null,

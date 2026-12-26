@@ -3,6 +3,7 @@
 from typing import Any
 
 from app.modules.clinical.models import (
+    ClinicalOption,
     Examination,
     ExaminationAmendment,
     ExaminationProblem,
@@ -15,6 +16,18 @@ from app.modules.clinical.models import (
 
 
 class ClinicalRepository:
+    async def options(self, kind: str, active_only: bool):
+        query = ClinicalOption.filter(kind=kind)
+        if active_only:
+            query = query.filter(active=True)
+        return await query.order_by("name")
+
+    async def option(self, option_id: int):
+        return await ClinicalOption.get_or_none(id=option_id)
+
+    async def create_option(self, values: dict[str, Any]):
+        return await ClinicalOption.create(**values)
+
     async def create_examination(self, values: dict[str, Any]) -> Examination:
         return await Examination.create(**values)
 
@@ -105,6 +118,14 @@ class ClinicalRepository:
             .prefetch_related("items")
             .order_by("-created_at")
         )
+
+    async def list_prescriptions(self, patient_id: int | None, doctor_id: int | None):
+        query = Prescription.all().select_related("patient")
+        if patient_id is not None:
+            query = query.filter(patient_id=patient_id)
+        if doctor_id is not None:
+            query = query.filter(doctor_id=doctor_id)
+        return await query.order_by("-created_at")
 
     async def examination_prescriptions(self, examination_id: int) -> list[Prescription]:
         return (

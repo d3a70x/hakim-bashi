@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, ascii, gregorian, jalali, mobile, number, numeric, today, weekStart, weekday } from './format'
+import { addDays, ascii, formatAmount, gregorian, jalali, mobile, number, numeric, toman, today, weekStart, weekday } from './format'
 
 describe('Persian input and calendar', () => {
   it('normalizes both Arabic digit ranges and Iranian phone prefixes', () => {
@@ -7,6 +7,11 @@ describe('Persian input and calendar', () => {
     expect(mobile('+۹۸ (۹۱۲) ۳۴۵-۶۷۸۹')).toBe('09123456789')
     expect(numeric('۱٬۲۰۰')).toBe(1200)
     expect(number(1234)).toBe('۱٬۲۳۴')
+  })
+  it('formats monetary amounts with spaces and parses them back', () => {
+    expect(formatAmount('۱۰۰۰۰۰۰۰')).toBe('10 000 000')
+    expect(toman(10000000)).toBe('\u206610 000 000\u2069 تومان')
+    expect(numeric('10 000 000')).toBe(10000000)
   })
   it('aligns a rolling window to Saturday', () => {
     expect(weekStart('2026-12-21')).toBe('2026-12-19')

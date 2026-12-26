@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api, result, type Schema } from '../lib/api'
 import { date, label, number, numeric, toman } from '../lib/format'
 import { useIdentity } from '../components/session'
-import { ActionForm, Badge, Dialog, Empty, Field, int, Load, optional, optionalInt, Page, Pagination, Panel, SearchBox, Select, str, Table, useDebounce } from '../components/ui'
+import { ActionForm, Badge, Dialog, Empty, Field, int, Load, MoneyInput, optional, Page, Pagination, Panel, SearchBox, Select, str, Table, useDebounce } from '../components/ui'
 
 type Medication = Schema<'MedicationResponse'>
 const medParam = (id: number) => ({ params: { path: { medication_id: id } } })
@@ -37,15 +37,15 @@ export function Pharmacy() {
       <Field label="وضعیت"><Select value={mode} onChange={(value) => { setMode(value); setOffset(0) }} placeholder="همه" options={[
         { value: 'active', title: 'فعال' }, { value: 'disabled', title: 'غیرفعال' }, { value: 'low', title: 'کم‌موجودی' },
       ]}/></Field></div>
-      <Load query={medications}>{({ items, total }) => <><Table headings={[...(canEdit ? ['انتخاب'] : []), 'دارو', 'کد', 'دسته', 'قیمت', 'موجودی', 'روش مصرف پیش‌فرض', 'وضعیت', 'عملیات']} rows={items.map((item) => ({
+      <Load query={medications}>{({ items, total }) => <><Table headings={[...(canEdit ? ['انتخاب'] : []), 'دارو', 'کد', 'دسته', 'قیمت', 'موجودی', 'وضعیت', 'عملیات']} rows={items.map((item) => ({
         key: item.id, cells: [...(canEdit ? [<input type="checkbox" aria-label={`انتخاب ${item.name}`} checked={chosen.some((row) => row.id === item.id)} onChange={(event) => setChosen(event.target.checked ? [...chosen, item] : chosen.filter((row) => row.id !== item.id))}/>] : []),
           <strong>{item.name}</strong>, <bdi>{item.code}</bdi>, item.category_name, toman(item.sale_price), number(item.stock_quantity),
-          item.default_method || item.default_instructions || '—', <Badge value={item.active ? 'فعال' : 'غیرفعال'}/>, <Link className="text-link" to={`/admin/pharmacy/medications/${item.id}`}>جزئیات دارو</Link>],
+          <Badge value={item.active ? 'فعال' : 'غیرفعال'}/>, <Link className="text-link" to={`/admin/pharmacy/medications/${item.id}`}>جزئیات دارو</Link>],
       }))}/><Pagination offset={offset} size={20} last={offset + 20 >= total} onChange={setOffset}/></>}</Load></Panel>
     {dialog === 'bulk' && <Dialog title="تغییر گروهی قیمت" close={() => setDialog(undefined)}><ActionForm button="تأیید قیمت‌ها" run={async (form) => {
       await result(api.POST('/api/v1/pharmacy/medications/bulk-price', { body: { items: chosen.map((row) => ({ medication_id: row.id, sale_price: int(form, String(row.id)) })) } }))
       await cache.invalidateQueries({ queryKey: ['medications'] }); setChosen([]); setDialog(undefined)
-    }}>{chosen.map((row) => <Field label={`${row.name} (تومان)`} key={row.id}><input name={String(row.id)} inputMode="numeric" defaultValue={row.sale_price} required/></Field>)}</ActionForm></Dialog>}
+    }}>{chosen.map((row) => <Field label={`${row.name} (تومان)`} key={row.id}><MoneyInput name={String(row.id)} defaultValue={row.sale_price} required/></Field>)}</ActionForm></Dialog>}
     {dialog === 'categories' && <Dialog title="دسته‌بندی داروها" close={() => setDialog(undefined)}><Load query={categories}>{(rows) => <div className="stack">
       <ActionForm button="افزودن دسته" success="دسته‌بندی ایجاد شد." run={async (form) => {
         await result(api.POST('/api/v1/pharmacy/categories', { body: { name: str(form, 'name'), active: true } }))
@@ -60,30 +60,23 @@ export function Pharmacy() {
 function MedicationFields({ row, categories }: { row?: Medication; categories: Schema<'MedicationCategoryResponse'>[] }) {
   return <div className="form-grid">
     <Field label="نام دارو"><input name="name" defaultValue={row?.name} required/></Field>
-    <Field label="کد دارو"><input name="code" dir="ltr" defaultValue={row?.code} required/></Field>
     <Field label="دسته‌بندی"><Select name="category_id" options={categoryChoices(categories, row?.category_id)} required placeholder="انتخاب دسته‌بندی" value={row && String(row.category_id)}/></Field>
     <Field label="شکل دارویی"><input name="pharmaceutical_form" defaultValue={row?.pharmaceutical_form} required/></Field>
     <Field label="واحد"><input name="unit" defaultValue={row?.unit} required/></Field>
-    <Field label="قیمت (تومان)"><input name="sale_price" inputMode="numeric" defaultValue={row?.sale_price ?? ''} readOnly={Boolean(row)} required/></Field>
+    <Field label="قیمت (تومان)"><MoneyInput name="sale_price" defaultValue={row?.sale_price ?? ''} readOnly={Boolean(row)} required/></Field>
     <Field label="موجودی اولیه"><input name="stock_quantity" inputMode="numeric" defaultValue={row?.stock_quantity ?? 0} readOnly={Boolean(row)} required/></Field>
     <Field label="آستانهٔ کم‌موجودی"><input name="low_stock_threshold" inputMode="numeric" defaultValue={row?.low_stock_threshold ?? 0} required/></Field>
     <Field label="مقدار مصرف پیش‌فرض"><input name="default_dosage" defaultValue={row?.default_dosage} required/></Field>
-    <Field label="دفعات مصرف"><input name="default_frequency" defaultValue={row?.default_frequency} required/></Field>
     <Field label="زمان مصرف"><input name="default_timing" defaultValue={row?.default_timing ?? ''}/></Field>
-    <Field label="مدت مصرف (روز)"><input name="default_duration_days" inputMode="numeric" defaultValue={row?.default_duration_days ?? ''}/></Field>
-    <Field label="روش مصرف"><input name="default_method" defaultValue={row?.default_method ?? ''}/></Field>
-    <Field label="دستور مصرف"><textarea name="default_instructions" defaultValue={row?.default_instructions ?? ''}/></Field>
     <Field label="توضیحات تکمیلی"><textarea name="additional_instructions" defaultValue={row?.additional_instructions ?? ''}/></Field>
     <Field label="شرح دارو"><textarea name="description" defaultValue={row?.description ?? ''}/></Field>
   </div>
 }
 function medicationWrite(form: FormData): Schema<'MedicationWrite'> {
-  return { name: str(form, 'name'), code: str(form, 'code'), category_id: int(form, 'category_id'),
+  return { name: str(form, 'name'), category_id: int(form, 'category_id'),
     pharmaceutical_form: str(form, 'pharmaceutical_form'), unit: str(form, 'unit'), sale_price: int(form, 'sale_price'),
     stock_quantity: int(form, 'stock_quantity'), low_stock_threshold: int(form, 'low_stock_threshold'),
-    default_dosage: str(form, 'default_dosage'), default_frequency: str(form, 'default_frequency'),
-    default_timing: optional(form, 'default_timing'), default_duration_days: optionalInt(form, 'default_duration_days'),
-    default_method: optional(form, 'default_method'), default_instructions: optional(form, 'default_instructions'),
+    default_dosage: str(form, 'default_dosage'), default_timing: optional(form, 'default_timing'),
     additional_instructions: optional(form, 'additional_instructions'), description: optional(form, 'description') }
 }
 type History = {
@@ -133,7 +126,7 @@ export function MedicationDetail({ create = false }: { create?: boolean }) {
           else await result(api.PATCH('/api/v1/pharmacy/medications/{medication_id}/active', { params: { path: { medication_id: id }, query: { active: !row.active } } }))
           await cache.invalidateQueries({ queryKey: ['medications'] }); setAction(undefined)
         }}>
-          {action === 'price' && <Field label="قیمت جدید (تومان)"><input name="price" inputMode="numeric" defaultValue={row.sale_price} required/></Field>}
+          {action === 'price' && <Field label="قیمت جدید (تومان)"><MoneyInput name="price" defaultValue={row.sale_price} required/></Field>}
           {action === 'stock' && <><Field label="مقدار تغییر (افزایش مثبت، کاهش منفی)"><input name="quantity" inputMode="text" required/></Field><Field label="دلیل تغییر"><textarea name="note" required/></Field></>}
           {action === 'active' && <p>وضعیت داروی «{row.name}» تغییر کند؟</p>}
         </ActionForm></Dialog>}

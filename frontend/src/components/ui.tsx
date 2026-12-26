@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, LoaderCircle, Search, X } from 'lucide-react'
 import { ApiError } from '../lib/api'
-import { addDays, ascii, date, gregorian, jalali, jalaliMonthStart, label, monthLabel, number, numeric, today, weekStart, weekdays } from '../lib/format'
+import { addDays, amountDigits, ascii, date, formatAmount, gregorian, jalali, jalaliMonthStart, label, monthLabel, number, numeric, today, weekStart, weekdays } from '../lib/format'
 
 export function Page({ title, summary, actions, children }: { title: string; summary?: string; actions?: ReactNode; children: ReactNode }) {
   return <section className="page"><header className="page-heading"><div><h1>{title}</h1>{summary && <p>{summary}</p>}</div>{actions && <div className="actions">{actions}</div>}</header>{children}</section>
@@ -13,6 +13,21 @@ export function Field({ label: name, children, error }: { label: string; childre
   return <label className="field"><span>{name}</span>{children}{error && <small className="field-error" role="alert">{error}</small>}</label>
 }
 export const Input = (props: InputHTMLAttributes<HTMLInputElement>) => <input {...props} />
+export function MoneyInput({ defaultValue = '', ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'defaultValue'> & { defaultValue?: string | number }) {
+  return <input {...props} type="text" dir="ltr" inputMode="numeric" defaultValue={formatAmount(defaultValue)} onChange={(event) => {
+    const input = event.currentTarget
+    const digitsBefore = amountDigits(input.value.slice(0, input.selectionStart ?? input.value.length)).length
+    const formatted = formatAmount(input.value)
+    input.value = formatted
+    let position = 0, digits = 0
+    while (position < formatted.length && digits < digitsBefore) {
+      if (formatted[position] !== ' ') digits++
+      position++
+    }
+    input.setSelectionRange(position, position)
+    props.onChange?.(event)
+  }}/>
+}
 export function Select({ name, options, value, onChange, required, placeholder }: {
   name?: string; options: (string | { value: string; title: string })[]; value?: string; onChange?: (value: string) => void; required?: boolean; placeholder?: string
 }) {

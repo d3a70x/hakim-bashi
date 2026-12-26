@@ -51,7 +51,7 @@ export function Visits({ mode = 'list' }: { mode?: 'list' | 'detail' | 'recommen
       return row ? <><Panel title={date(row.visit_at)}><dl className="details">
         {[['پزشک', row.doctor_name], ['نوع مراجعه', label(row.visit_type)], ['علت مراجعه', row.reason], ['علائم', row.symptoms],
           ['یافته‌ها', row.observations], ['مزاج', label(row.primary_temperament)], ['تشخیص پزشک', row.diagnosis],
-          ['توصیهٔ اختصاصی پزشک', row.patient_notes], ['تاریخ پیگیری', date(row.follow_up_date)]].map(([key, value]) => <div key={String(key)}><dt>{key}</dt><dd>{Array.isArray(value) ? value.join('، ') : value || '—'}</dd></div>)}
+          ['تاریخ پیگیری', date(row.follow_up_date)]].map(([key, value]) => <div key={String(key)}><dt>{key}</dt><dd>{Array.isArray(value) ? value.join('، ') : value || '—'}</dd></div>)}
       </dl></Panel><Panel title="توصیه‌های تأییدشده"><RecommendationsList rows={row.treatment_recommendations}/></Panel>
       <Link className="btn secondary" to="/patient/prescriptions">مشاهدهٔ نسخه‌های من</Link></> : <Empty text="این ویزیت در سوابق شما موجود نیست."/>
     }}</Load></Page>

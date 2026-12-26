@@ -12,6 +12,7 @@ from app.modules.clinical.models import (
     ExaminationStatus,
     Prescription,
     PrescriptionStatus,
+    RecommendationCategory,
 )
 from app.modules.clinical.repository import ClinicalRepository
 from app.modules.patients.models import MedicalRecord
@@ -21,6 +22,40 @@ from app.modules.pharmacy.models import Medication
 class ClinicalService:
     def __init__(self, repository: ClinicalRepository) -> None:
         self.repository = repository
+
+    async def options(self, kind: str, active_only: bool):
+        return await self.repository.options(kind, active_only)
+
+    async def save_option(self, kind: str, values: dict[str, Any], option_id: int | None = None):
+        if any(
+            row.name == values["name"] and row.id != option_id
+            for row in await self.repository.options(kind, False)
+        ):
+            raise ConflictError("This clinical option already exists.")
+        if option_id is None:
+            return await self.repository.create_option({**values, "kind": kind})
+        row = await self.repository.option(option_id)
+        if row is None or row.kind != kind:
+            raise NotFoundError("Clinical option not found.")
+        row.name, row.active = values["name"], values["active"]
+        await row.save()
+        return row
+
+    async def remove_option(self, kind: str, option_id: int) -> None:
+        row = await self.repository.option(option_id)
+        if row is None or row.kind != kind:
+            raise NotFoundError("Clinical option not found.")
+        row.active = False
+        await row.save()
+
+    async def validate_group(self, category: str) -> None:
+        if category in set(RecommendationCategory):
+            return
+        if category.startswith("GROUP_") and category[6:].isdigit():
+            row = await self.repository.option(int(category[6:]))
+            if row and row.kind == "GROUP" and row.active:
+                return
+        raise BusinessRuleError("Recommendation group not found or inactive.")
 
     async def create_examination(self, actor: UserRecord, values: dict[str, Any]) -> Examination:
         if actor.role not in {Role.DOCTOR, Role.SUPER_ADMIN}:
@@ -87,7 +122,6 @@ class ClinicalService:
             raise ConflictError("Only finalized examinations can be amended.")
         snapshot = {
             "diagnosis": row.diagnosis,
-            "patient_notes": row.patient_notes,
             "treatment_recommendations": row.treatment_recommendations,
             "status": row.status.value,
         }
@@ -137,6 +171,7 @@ class ClinicalService:
     async def create_template(self, actor: UserRecord, values: dict[str, Any]):
         if actor.role not in {Role.DOCTOR, Role.SUPER_ADMIN}:
             raise AuthorizationError("Only doctors and administrators can manage recommendations.")
+        await self.validate_group(values["category"])
         values["created_by_id"] = actor.id
         return await self.repository.create_template(values)
 
@@ -152,6 +187,8 @@ class ClinicalService:
         row = await self.repository.template(template_id)
         if row is None:
             raise NotFoundError("Recommendation template not found.")
+        if values.get("category") is not None:
+            await self.validate_group(values["category"])
         for key, value in values.items():
             if value is not None:
                 setattr(row, key, value)
@@ -292,6 +329,13 @@ class ClinicalService:
             return []
         return await self.repository.patient_prescriptions(record.id)
 
+    async def list_prescriptions(self, patient_id: int | None, actor: UserRecord):
+        if actor.role not in {Role.DOCTOR, Role.SUPER_ADMIN}:
+            raise AuthorizationError("You do not have access to clinical records.")
+        return await self.repository.list_prescriptions(
+            patient_id, actor.id if actor.role == Role.DOCTOR else None
+        )
+
     async def examination_prescriptions(self, examination_id: int, actor: UserRecord):
         await self.examination(examination_id, actor)
         return await self.repository.examination_prescriptions(examination_id)
@@ -312,6 +356,7 @@ class ClinicalService:
     async def _set_recommendations(self, exam: Examination, rows: list[dict[str, Any]]) -> None:
         snapshots: list[dict[str, Any]] = []
         for value in rows:
+            await self.validate_group(value["category"])
             template = None
             if value.get("template_id") is not None:
                 template = await self.repository.template(int(value["template_id"]))
@@ -320,7 +365,7 @@ class ClinicalService:
                         "Recommendation template does not match the examination temperament."
                     )
                 value["text"] = template.text
-            snapshots.append({"category": value["category"].value, "text": value["text"]})
+            snapshots.append({"category": str(value["category"]), "text": value["text"]})
         exam.treatment_recommendations = snapshots
         await exam.save(update_fields=("treatment_recommendations", "updated_at"))
         await self.repository.set_recommendations(

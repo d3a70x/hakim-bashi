@@ -20,7 +20,6 @@ class MedicationCategoryResponse(BaseModel):
 
 class MedicationWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    code: str = Field(min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=200)
     category_id: int = Field(gt=0)
     pharmaceutical_form: str = Field(min_length=1, max_length=100)
@@ -30,7 +29,7 @@ class MedicationWrite(BaseModel):
     low_stock_threshold: int = Field(default=0, ge=0)
     description: str | None = None
     default_dosage: str = Field(min_length=1, max_length=200)
-    default_frequency: str = Field(min_length=1, max_length=200)
+    default_frequency: str = Field(default_factory=str, max_length=200)
     default_timing: str | None = Field(default=None, max_length=200)
     default_duration_days: int | None = Field(default=None, ge=1, le=3650)
     default_method: str | None = Field(default=None, max_length=200)

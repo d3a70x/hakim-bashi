@@ -2,15 +2,31 @@
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.calendars import parse_api_date
 from app.modules.clinical.models import (
     ExaminationStatus,
-    RecommendationCategory,
     Temperament,
 )
+
+ClinicalOptionKind = Literal["HISTORY", "SYMPTOM", "GROUP"]
+
+
+class ClinicalOptionWrite(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=120)
+    active: bool = True
+
+
+class ClinicalOptionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    kind: ClinicalOptionKind
+    name: str
+    active: bool
 
 
 class ProblemWrite(BaseModel):
@@ -27,7 +43,7 @@ class ProblemWrite(BaseModel):
 
 class RecommendationWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    category: RecommendationCategory
+    category: str = Field(min_length=1, max_length=32)
     text: str = Field(min_length=1, max_length=1000)
     template_id: int | None = Field(default=None, gt=0)
 
@@ -51,7 +67,6 @@ class ExaminationWrite(BaseModel):
     treatment_recommendations: list[RecommendationWrite] = Field(default_factory=list)
     follow_up_date: date | None = None
     private_notes: str | None = None
-    patient_notes: str | None = None
     problems: list[ProblemWrite] = Field(default_factory=list)
 
     @field_validator("follow_up_date", mode="before")
@@ -63,7 +78,6 @@ class ExaminationWrite(BaseModel):
 class ExaminationAmendmentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=500)
-    patient_notes: str | None = None
     diagnosis: str | None = None
     treatment_recommendations: list[RecommendationWrite] | None = None
 
@@ -71,6 +85,7 @@ class ExaminationAmendmentRequest(BaseModel):
 class ExaminationResponse(BaseModel):
     id: int
     patient_id: int
+    patient_name: str
     doctor_id: int
     appointment_id: int | None
     visit_type: str
@@ -89,7 +104,6 @@ class ExaminationResponse(BaseModel):
     follow_up_date: date | None
     follow_up_date_jalali: str | None = None
     private_notes: str | None
-    patient_notes: str | None
     status: ExaminationStatus
     problems: list[dict[str, object]]
     created_at: datetime
@@ -109,14 +123,13 @@ class PatientExaminationResponse(BaseModel):
     treatment_recommendations: list[dict[str, str]]
     follow_up_date: date | None
     follow_up_date_jalali: str | None = None
-    patient_notes: str | None
     problems: list[dict[str, object]]
 
 
 class TemplateWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
     temperament: Temperament
-    category: RecommendationCategory
+    category: str = Field(min_length=1, max_length=32)
     text: str = Field(min_length=1, max_length=1000)
     active: bool = True
 
@@ -124,7 +137,7 @@ class TemplateWrite(BaseModel):
 class TemplatePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     temperament: Temperament | None = None
-    category: RecommendationCategory | None = None
+    category: str | None = Field(default=None, min_length=1, max_length=32)
     text: str | None = Field(default=None, min_length=1, max_length=1000)
     active: bool | None = None
 
@@ -133,7 +146,7 @@ class TemplateResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     temperament: Temperament
-    category: RecommendationCategory
+    category: str
     text: str
     active: bool
 
@@ -212,6 +225,16 @@ class PrescriptionResponse(BaseModel):
     created_at: datetime
     finalized_at: datetime | None
     items: list[PrescriptionItemResponse]
+
+
+class PrescriptionListItem(BaseModel):
+    id: int
+    prescription_number: str
+    patient_id: int
+    patient_name: str
+    examination_id: int
+    status: str
+    created_at: datetime
 
 
 class PatientPrescriptionResponse(BaseModel):

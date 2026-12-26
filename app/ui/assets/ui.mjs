@@ -60,7 +60,22 @@ export const weekStart = (value) =>
 export const date = (value) => (value ? persian.format(instant(value)) : "—");
 export const monthLabel = (value) => month.format(instant(value));
 export const time = (value) => (value ? clock.format(instant(value)) : "—");
-export const toman = (value) => `${num(value)} تومان`;
+const moneyKeys = new Set(["sale_price", "consultation_fee", "discount", "amount"]);
+const moneyDigits = (value) => digits(String(value ?? "")).replace(/\D/g, "");
+const moneyFormat = (value) => moneyDigits(value).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+export const toman = (value) => `\u2066${moneyFormat(value ?? 0)}\u2069 تومان`;
+document.addEventListener("input", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || !input.hasAttribute("data-money")) return;
+    const before = moneyDigits(input.value.slice(0, input.selectionStart ?? input.value.length)).length;
+    input.value = moneyFormat(input.value);
+    let position = 0, count = 0;
+    while (position < input.value.length && count < before) {
+        if (input.value[position] !== " ") count++;
+        position++;
+    }
+    input.setSelectionRange(position, position);
+});
 export const visitNames = {
     IN_PERSON: "ویزیت حضوری",
     TELEPHONE: "مشاوره تلفنی",
@@ -162,6 +177,8 @@ export function field(label, key, value = "", opts = {}) {
             .join("")}</select>`;
     else if (type === "textarea")
         input = `<textarea ${attrs}>${e(value)}</textarea>`;
+    else if (moneyKeys.has(key))
+        input = `<input type="text" dir="ltr" inputmode="numeric" data-money value="${e(moneyFormat(value))}" ${attrs}>`;
     else input = `<input type="${e(type)}" value="${e(value)}" ${attrs}>`;
     return `<label class="field${wide ? " wide" : ""}"><span id="${id}-label">${e(label)}</span>${input}${hint ? `<small id="${id}-hint">${e(hint)}</small>` : ""}<span class="field-error" id="${id}-error"></span></label>`;
 }
@@ -213,7 +230,9 @@ export const userError = (userMessage, field) =>
         userMessage,
         fields: field ? [{ location: ["body", field] }] : [],
     });
-export const values = (form) => Object.fromEntries(new FormData(form));
+export const values = (form) => Object.fromEntries(
+    [...new FormData(form)].map(([key, value]) => [key, moneyKeys.has(key) ? moneyDigits(value) : value]),
+);
 export const blank = (value) => value?.trim() || null;
 export const lines = (value) =>
     (value ?? "")

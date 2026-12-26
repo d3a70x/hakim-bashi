@@ -4,6 +4,7 @@ from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from decimal import Decimal
 from typing import Any
+from uuid import uuid4
 
 from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.modules.auth.models import UserRecord
@@ -41,6 +42,7 @@ class PharmacyService:
         if category is None or not category.active:
             raise NotFoundError("Active medication category not found.")
         values["sale_price"] = Decimal(int(values["sale_price"]))
+        values["code"] = uuid4().hex
         return await self.repository.create_medication(values)
 
     async def update_medication(self, medication_id: int, values: dict[str, Any]):

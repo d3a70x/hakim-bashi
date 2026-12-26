@@ -110,7 +110,9 @@ async def update_medication(
     service: PharmacyServiceDependency,
     _: Manager,
 ) -> MedicationResponse:
-    return medication_response(await service.update_medication(medication_id, payload.model_dump()))
+    return medication_response(
+        await service.update_medication(medication_id, payload.model_dump(exclude_unset=True))
+    )
 
 
 @router.patch("/medications/{medication_id}/active", response_model=MedicationResponse)

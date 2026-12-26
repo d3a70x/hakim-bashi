@@ -371,10 +371,21 @@ async def test_patient_registration_approval_and_record_ownership(
                 "visit_type": "IN_PERSON",
                 "visit_at": datetime.now(UTC).isoformat(),
                 "private_notes": "یادداشت محرمانه پزشک",
-                "patient_notes": "توصیه قابل مشاهده برای بیمار",
             },
         )
         assert examination.status_code == 201, examination.text
+        assert "patient_notes" not in examination.json()
+        rejected_note = await client.post(
+            "/api/v1/examinations",
+            headers=admin_headers,
+            json={
+                "patient_id": record.json()["id"],
+                "visit_type": "IN_PERSON",
+                "visit_at": datetime.now(UTC).isoformat(),
+                "patient_notes": "یادداشت",
+            },
+        )
+        assert rejected_note.status_code == 422
         finalized = await client.post(
             f"/api/v1/examinations/{examination.json()['id']}/finalize",
             headers=admin_headers,
@@ -394,7 +405,7 @@ async def test_patient_registration_approval_and_record_ownership(
         assert visits.status_code == 200
         assert len(visits.json()) == 1
         assert "private_notes" not in visits.json()[0]
-        assert visits.json()[0]["patient_notes"] == "توصیه قابل مشاهده برای بیمار"
+        assert "patient_notes" not in visits.json()[0]
 
         updated_profile = await client.patch(
             "/api/v1/patients/me/profile",
@@ -788,6 +799,20 @@ async def test_doctors_only_see_their_examinations_and_draft_prescriptions_have_
             json={"examination_id": first_exam.json()["id"]},
         )
         assert prescription.status_code == 201, prescription.text
+        listed = await client.get(
+            "/api/v1/prescription-list",
+            headers=doctor_headers[0],
+            params={"patient_id": patient.json()["id"]},
+        )
+        assert listed.status_code == 200, listed.text
+        assert listed.json()[0]["patient_name"] == "پرونده بالینی"
+        assert listed.json()[0]["id"] == prescription.json()["id"]
+        other = await client.get(
+            "/api/v1/prescription-list", headers=doctor_headers[0], params={"patient_id": 999999}
+        )
+        assert other.json() == []
+        another_doctor = await client.get("/api/v1/prescription-list", headers=doctor_headers[1])
+        assert another_doctor.json() == []
         draft_pdf = await client.get(
             f"/api/v1/prescriptions/{prescription.json()['id']}/pdf",
             headers=doctor_headers[0],
@@ -838,7 +863,6 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
             "/api/v1/pharmacy/medications",
             headers=admin_headers,
             json={
-                "code": "DEMO-001",
                 "name": "داروی نمونه",
                 "category_id": category.json()["id"],
                 "pharmaceutical_form": "پودر",
@@ -853,6 +877,7 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
             },
         )
         assert medication.status_code == 201, medication.text
+        assert len(medication.json()["code"]) == 32
         bulk_price = await client.post(
             "/api/v1/pharmacy/medications/bulk-price",
             headers=admin_headers,
@@ -876,10 +901,34 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
             json={"name": "دسته‌بندی نمونه"},
         )
         assert problem_category.status_code == 201, problem_category.text
+        for kind in ("HISTORY", "SYMPTOM"):
+            option = await client.post(
+                f"/api/v1/clinical-options/{kind}", headers=admin_headers, json={"name": "نمونه"}
+            )
+            assert option.status_code == 201, option.text
+            option_id = option.json()["id"]
+            edited = await client.put(
+                f"/api/v1/clinical-options/{kind}/{option_id}",
+                headers=admin_headers,
+                json={"name": "نمونه ویرایش‌شده"},
+            )
+            assert edited.status_code == 200, edited.text
+            removed = await client.delete(
+                f"/api/v1/clinical-options/{kind}/{option_id}", headers=admin_headers
+            )
+            assert removed.status_code == 204
+            assert (
+                await client.get(f"/api/v1/clinical-options/{kind}", headers=admin_headers)
+            ).json() == []
+        group = await client.post(
+            "/api/v1/clinical-options/GROUP", headers=admin_headers, json={"name": "گروه نمونه"}
+        )
+        assert group.status_code == 201, group.text
+        group_key = f"GROUP_{group.json()['id']}"
         template = await client.post(
             "/api/v1/temperament-templates",
             headers=doctor_headers,
-            json={"temperament": "DAMAVI", "category": "LIFESTYLE", "text": "توصیه پایه"},
+            json={"temperament": "DAMAVI", "category": group_key, "text": "توصیه پایه"},
         )
         assert template.status_code == 201, template.text
 
@@ -891,11 +940,10 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
                 "visit_type": "IN_PERSON",
                 "visit_at": datetime.now(UTC).isoformat(),
                 "diagnosis": "ارزیابی نمونه",
-                "patient_notes": "پیگیری در صورت نیاز",
                 "primary_temperament": "DAMAVI",
                 "treatment_recommendations": [
                     {
-                        "category": "LIFESTYLE",
+                        "category": group_key,
                         "text": "متن محلی جایگزین می‌شود",
                         "template_id": template.json()["id"],
                     }
@@ -927,7 +975,7 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
         amended_exam = await client.post(
             f"/api/v1/examinations/{exam.json()['id']}/amend",
             headers=doctor_headers,
-            json={"reason": "تکمیل پرونده", "patient_notes": "پیگیری به‌روز شد"},
+            json={"reason": "تکمیل پرونده"},
         )
         assert amended_exam.status_code == 200, amended_exam.text
         assert amended_exam.json()["status"] == "AMENDED"
@@ -963,17 +1011,22 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
         assert prescription_pdf.status_code == 200
         assert prescription_pdf.content.startswith(b"%PDF-")
 
+        updated_settings = await client.patch(
+            "/api/v1/admin/settings", headers=admin_headers, json={"consultation_fee": 1000}
+        )
+        assert updated_settings.status_code == 200, updated_settings.text
+        defaults = await client.get("/api/v1/billing/invoice-defaults", headers=admin_headers)
+        assert defaults.status_code == 200
+        assert defaults.json()["consultation_fee"] == 1000
         invoice = await client.post(
             "/api/v1/billing/invoices",
             headers=admin_headers,
             json={
                 "prescription_id": prescription.json()["id"],
-                "consultation_fee": 1000,
-                "discount": 500,
             },
         )
         assert invoice.status_code == 201, invoice.text
-        assert invoice.json()["total"] == 4100
+        assert invoice.json()["total"] == 4600
         duplicate_invoice = await client.post(
             "/api/v1/billing/invoices",
             headers=admin_headers,
@@ -985,17 +1038,42 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
         )
         assert duplicate_invoice.status_code == 409
         invoice_id = invoice.json()["id"]
+        invalid_discount = await client.post(
+            f"/api/v1/billing/invoices/{invoice_id}/payments",
+            headers=admin_headers,
+            json={
+                "amount": 1000,
+                "discount": 999999,
+                "method": "CASH",
+                "idempotency_key": "invalid-discount-001",
+            },
+        )
+        assert invalid_discount.status_code == 422
         partial_payment = await client.post(
             f"/api/v1/billing/invoices/{invoice_id}/payments",
             headers=admin_headers,
             json={
                 "amount": 1000,
+                "discount": 500,
                 "method": "CASH",
                 "idempotency_key": "clinic-test-payment-001",
             },
         )
         assert partial_payment.status_code == 200, partial_payment.text
         assert partial_payment.json()["status"] == "PARTIALLY_PAID"
+        assert partial_payment.json()["discount"] == 500
+        assert partial_payment.json()["total"] == 4100
+        changed_discount = await client.post(
+            f"/api/v1/billing/invoices/{invoice_id}/payments",
+            headers=admin_headers,
+            json={
+                "amount": 1000,
+                "discount": 600,
+                "method": "CASH",
+                "idempotency_key": "changed-discount-001",
+            },
+        )
+        assert changed_discount.status_code == 409
         payment_payload = {
             "amount": 3100,
             "method": "POS",
@@ -1031,7 +1109,8 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
         )
         assert refund.status_code == 409
         updated_medication = await client.get(
-            "/api/v1/pharmacy/medications?search=DEMO-001", headers=admin_headers
+            f"/api/v1/pharmacy/medications?search={medication.json()['code']}",
+            headers=admin_headers,
         )
         assert updated_medication.json()["items"][0]["stock_quantity"] == 1
         invoice_pdf = await client.get(
