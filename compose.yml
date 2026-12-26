@@ -44,7 +44,7 @@ services:
       DOCS_ENABLED: ${DOCS_ENABLED:-false}
       LOG_FORMAT: ${LOG_FORMAT:-json}
     ports:
-      - 8000:8000
+      - 8001:8000
     depends_on:
       migrate:
         condition: service_completed_successfully
