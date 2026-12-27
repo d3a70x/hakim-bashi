@@ -304,6 +304,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/patients/accounts/{account_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Account Profile */
+        patch: operations["update_account_profile_api_v1_patients_accounts__account_id__profile_patch"];
+        trace?: never;
+    };
     "/api/v1/patients/accounts": {
         parameters: {
             query?: never;
@@ -1073,9 +1090,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Update Category */
+        put: operations["update_category_api_v1_pharmacy_categories__category_id__put"];
         post?: never;
-        delete?: never;
+        /** Delete Category */
+        delete: operations["delete_category_api_v1_pharmacy_categories__category_id__delete"];
         options?: never;
         head?: never;
         /** Set Category Active */
@@ -1504,6 +1523,7 @@ export interface components {
              */
             ends_at: string;
             visit_type: components["schemas"]["VisitType"];
+            purpose: components["schemas"]["VisitPurpose"] | null;
             status: components["schemas"]["AppointmentStatus"];
             /** Patient Note */
             patient_note: string | null;
@@ -1531,6 +1551,7 @@ export interface components {
             starts_at: string;
             /** @default IN_PERSON */
             visit_type: components["schemas"]["VisitType"];
+            purpose?: components["schemas"]["VisitPurpose"] | null;
             /** Patient Note */
             patient_note?: string | null;
         };
@@ -2126,6 +2147,7 @@ export interface components {
             starts_at: string;
             /** @default IN_PERSON */
             visit_type: components["schemas"]["VisitType"];
+            purpose?: components["schemas"]["VisitPurpose"] | null;
             /** Patient Note */
             patient_note?: string | null;
         };
@@ -2309,13 +2331,6 @@ export interface components {
             last_name: string;
             /** Mobile */
             mobile: string;
-            /**
-             * Birth Date
-             * Format: date
-             */
-            birth_date: string;
-            /** Marital Status */
-            marital_status?: string | null;
             /** Referrer Name */
             referrer_name?: string | null;
             /**
@@ -2781,6 +2796,11 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * VisitPurpose
+         * @enum {string}
+         */
+        VisitPurpose: "EXAMINATION" | "MANUAL_THERAPY";
         /**
          * VisitType
          * @enum {string}
@@ -4228,6 +4248,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PatientNotificationPreferenceResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    update_account_profile_api_v1_patients_accounts__account_id__profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountResponse"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -7450,6 +7527,114 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MedicationCategoryResponse"];
                 };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    update_category_api_v1_pharmacy_categories__category_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicationCategoryWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicationCategoryResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    delete_category_api_v1_pharmacy_categories__category_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unprocessable Entity */
             422: {

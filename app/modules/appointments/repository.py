@@ -150,6 +150,7 @@ class AppointmentRepository:
         end: datetime | None,
         limit: int,
         offset: int,
+        newest_first: bool = False,
     ) -> tuple[list[Appointment], int]:
         query = Appointment.all().select_related("patient", "doctor")
         if patient_id is not None:
@@ -163,7 +164,8 @@ class AppointmentRepository:
         if end is not None:
             query = query.filter(starts_at__lt=end)
         total = await query.count()
-        rows = await query.order_by("starts_at").offset(offset).limit(limit)
+        ordering = ("-created_at", "-id") if newest_first else ("starts_at", "id")
+        rows = await query.order_by(*ordering).offset(offset).limit(limit)
         return rows, total
 
     async def add_event(

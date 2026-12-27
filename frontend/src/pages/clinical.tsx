@@ -1,12 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { FilePlus2, Plus, Stethoscope, Trash2 } from 'lucide-react'
+import { FilePlus2, Plus, Search, Stethoscope, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, result, type Schema } from '../lib/api'
 import { date, label, number, time, toman } from '../lib/format'
 import { PrintLayout } from '../components/layout'
 import { useIdentity } from '../components/session'
-import { ActionForm, Badge, DateField, dateValue, Dialog, Empty, ErrorState, Field, int, Load, optional, optionalInt, Page, Panel, SearchBox, Select, str, Table, useDebounce } from '../components/ui'
+import { ActionForm, Badge, DateField, dateValue, Dialog, Empty, ErrorState, Field, int, Load, optional, optionalInt, Page, Panel, Select, str, Table, useDebounce } from '../components/ui'
 import { DocumentActions, PrescriptionItems } from './billing'
 import { OptionChecks, useClinicalOptions } from './clinical-options'
 
@@ -203,9 +203,9 @@ export function Examination({ create = false }: { create?: boolean }) {
   </Page>
 }
 
-function instructionFields(medication?: Medication, item?: RxItem) {
+function instructionFields(medication?: Medication, item?: RxItem, quantityRef?: RefObject<HTMLInputElement | null>) {
   return <div className="form-grid">
-    <Field label="تعداد"><input name="quantity" inputMode="numeric" defaultValue={item?.quantity ?? 1} required/></Field>
+    <Field label="تعداد"><input ref={quantityRef} name="quantity" inputMode="numeric" defaultValue={item?.quantity ?? 1} required/></Field>
     <Field label="مقدار مصرف"><input name="dosage" defaultValue={item?.dosage ?? medication?.default_dosage ?? ''} required/></Field>
     <Field label="دفعات مصرف"><input name="frequency" defaultValue={item?.frequency ?? medication?.default_frequency ?? ''} required/></Field>
     <Field label="زمان مصرف"><input name="timing" defaultValue={item?.timing ?? medication?.default_timing ?? ''}/></Field>
@@ -222,6 +222,9 @@ export function Prescription() {
   const id = Number(useParams().id)
   const cache = useQueryClient()
   const [search, setSearch] = useState('')
+  const [selectedIndex, setSelectedIndex] = useState(-1)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const quantityRef = useRef<HTMLInputElement>(null)
   const [medication, setMedication] = useState<Medication>()
   const [editing, setEditing] = useState<RxItem>()
   const [action, setAction] = useState<'finalize' | 'remove' | 'restore'>()
@@ -240,6 +243,37 @@ export function Prescription() {
     </li>)}</ul></section>}</>
   const options = useQuery({ queryKey: ['medications', 'prescription', delayed], enabled: Boolean(delayed) && query.data?.status === 'DRAFT',
     queryFn: ({ signal }) => result(api.GET('/api/v1/pharmacy/medications', { signal, params: { query: { search: delayed, active: true, limit: 12 } } })) })
+  const draft = query.data?.status === 'DRAFT'
+  const items = search === delayed ? options.data?.items ?? [] : []
+  useEffect(() => {
+    if (!draft || medication || editing || action) return
+    function shortcut(event: globalThis.KeyboardEvent) {
+      if (event.key === 'F3') {
+        event.preventDefault()
+        searchRef.current?.focus()
+        searchRef.current?.select()
+      }
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [draft, medication, editing, action])
+  useEffect(() => {
+    if (medication) { quantityRef.current?.focus(); quantityRef.current?.select() }
+  }, [medication])
+  useEffect(() => {
+    if (selectedIndex >= 0) document.getElementById(`rx-option-${selectedIndex}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [selectedIndex])
+  function navigateResults(event: KeyboardEvent<HTMLInputElement>) {
+    if (!items.length) return
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      setSelectedIndex((index) => event.key === 'ArrowDown'
+        ? Math.min(index + 1, items.length - 1) : Math.max(index - 1, 0))
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      setMedication(items[selectedIndex >= 0 && selectedIndex < items.length ? selectedIndex : 0])
+    }
+  }
   const refresh = () => Promise.all([
     cache.invalidateQueries({ queryKey: ['prescription', id] }),
     cache.invalidateQueries({ queryKey: ['examination-prescriptions'] }),
@@ -258,8 +292,15 @@ export function Prescription() {
         <div className="print-only"><PrintLayout title="نسخهٔ پزشکی"><p><bdi>{row.prescription_number}</bdi> · {date(row.created_at)}</p><PrescriptionItems items={row.items}/>{recommendationList}{row.notes && <p>{row.notes}</p>}</PrintLayout></div></>}</Load>
         <div className="actions"><Link className="btn" to={`/admin/invoices?prescription=${id}`}>ایجاد صورتحساب</Link><Link className="btn secondary" to={`/admin/examinations/${row.examination_id}`}>مشاهدهٔ معاینه</Link></div></>}
     </Panel>
-    {row.status === 'DRAFT' && <><Panel title="افزودن دارو"><SearchBox placeholder="جست‌وجوی دارو در داروخانه" value={search} onChange={setSearch}/>
-      {delayed && <Load query={options}>{({ items }) => items.length ? <ul className="simple-list">{items.map((item) => <li key={item.id}><button className="text-link" onClick={() => setMedication(item)}>{item.name}</button><span>{toman(item.sale_price)}</span></li>)}</ul> : <Empty/>}</Load>}
+    {row.status === 'DRAFT' && <><Panel title="افزودن دارو">
+      <label className="search-field"><Search size={18}/><input ref={searchRef} role="combobox" aria-label="جست‌وجوی دارو در داروخانه"
+        aria-expanded={items.length > 0} aria-controls="rx-results" aria-activedescendant={selectedIndex >= 0 && items[selectedIndex] ? `rx-option-${selectedIndex}` : undefined}
+        placeholder="جست‌وجوی دارو در داروخانه (F3)" value={search} onKeyDown={navigateResults}
+        onChange={(event) => { setSearch(event.target.value); setSelectedIndex(-1) }}/></label>
+      <p className="muted">F3 برای جست‌وجو، ↑ و ↓ برای انتخاب، Enter برای باز کردن فرم</p>
+      {delayed && search === delayed && <Load query={options}>{() => items.length ? <ul id="rx-results" role="listbox" className="simple-list">{items.map((item, index) =>
+        <li key={item.id} role="presentation"><button type="button" role="option" aria-selected={selectedIndex === index} id={`rx-option-${index}`}
+          className={selectedIndex === index ? 'text-link rx-selected' : 'text-link'} onClick={() => setMedication(item)}>{item.name}</button><span>{toman(item.sale_price)}</span></li>)}</ul> : <Empty/>}</Load>}
     </Panel><button className="btn" disabled={!row.items.length} onClick={() => setAction('finalize')}>نهایی کردن نسخه</button></>}
     {medication && <Dialog title={`افزودن ${medication.name}`} close={() => setMedication(undefined)}><p>قیمت واحد {toman(medication.sale_price)}</p>
       <ActionForm button="افزودن به نسخه" run={async (form) => {
@@ -269,8 +310,9 @@ export function Prescription() {
           body.timing !== medication.default_timing || body.administration_method !== medication.default_method || body.duration_days !== medication.default_duration_days) {
           setCustomized((previous) => [...previous, added.id])
         }
-        await refresh(); setMedication(undefined); setSearch('')
-      }}>{instructionFields(medication)}</ActionForm></Dialog>}
+        await refresh(); setMedication(undefined); setSearch(''); setSelectedIndex(-1)
+        requestAnimationFrame(() => searchRef.current?.focus())
+      }}>{instructionFields(medication, undefined, quantityRef)}</ActionForm></Dialog>}
     {editing && !action && <Dialog title="ویرایش دستور مصرف" close={() => setEditing(undefined)}>
       <ActionForm run={async (form) => {
         await result(api.PATCH('/api/v1/prescriptions/{prescription_id}/items/{item_id}', { params: { path: { prescription_id: id, item_id: editing.id } }, body: itemBody(form) }))

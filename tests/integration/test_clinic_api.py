@@ -70,7 +70,6 @@ async def test_patient_books_clinic_calendar_without_a_named_doctor(
                 "first_name": "بیمار",
                 "last_name": "رزرو",
                 "mobile": "09123456789",
-                "birth_date": "1400-01-01",
                 "password": "patient-test-password-2026",
                 "password_confirmation": "patient-test-password-2026",
             },
@@ -107,21 +106,66 @@ async def test_patient_books_clinic_calendar_without_a_named_doctor(
         )
         assert available.status_code == 200, available.text
         slots = available.json()["days"][0]["slots"]
-        assert len(slots) == 18
+        assert len(slots) == 8
         body = {
             "doctor_id": clinic_id,
             "starts_at": slots[0]["starts_at"],
             "visit_type": "IN_PERSON",
+            "purpose": "MANUAL_THERAPY",
         }
+        missing_description = await client.post(
+            "/api/v1/appointments/me", headers=headers, json=body
+        )
+        assert missing_description.status_code == 422
+        body["patient_note"] = "درخواست ماساژ"
         booked = await client.post("/api/v1/appointments/me", headers=headers, json=body)
         assert booked.status_code == 201, booked.text
         assert booked.json()["doctor_name"] == "نوبت عمومی مطب"
+        assert booked.json()["purpose"] == "MANUAL_THERAPY"
+        assert booked.json()["patient_note"] == "درخواست ماساژ"
+        detail = await client.get(
+            f"/api/v1/appointments/{booked.json()['id']}", headers=admin_headers
+        )
+        assert detail.status_code == 200, detail.text
+        assert detail.json()["purpose"] == "MANUAL_THERAPY"
         assert (
             await client.post("/api/v1/appointments/me", headers=headers, json=body)
         ).status_code == 409
+        later = await client.post(
+            "/api/v1/appointments/me",
+            headers=headers,
+            json={
+                "doctor_id": clinic_id,
+                "starts_at": slots[1]["starts_at"],
+                "visit_type": "IN_PERSON",
+            },
+        )
+        assert later.status_code == 201, later.text
+        listing = await client.get(
+            "/api/v1/appointments", headers=admin_headers, params={"limit": 2}
+        )
+        assert listing.status_code == 200
+        assert [row["id"] for row in listing.json()["items"]] == [
+            later.json()["id"],
+            booked.json()["id"],
+        ]
+        confirmed = await client.post(
+            f"/api/v1/appointments/{booked.json()['id']}/confirm", headers=admin_headers
+        )
+        assert confirmed.status_code == 200, confirmed.text
+        assert confirmed.json()["status"] == "CONFIRMED"
         profile = await client.get("/api/v1/patients/me/profile", headers=headers)
         assert profile.status_code == 200, profile.text
         assert profile.json()["id"] == booked.json()["patient_id"]
+        updated = await client.patch(
+            f"/api/v1/patients/accounts/{account_id}/profile",
+            headers=admin_headers,
+            json={"first_name": "نام تازه", "referrer_name": "معرف آزمایشی"},
+        )
+        assert updated.status_code == 200, updated.text
+        assert updated.json()["first_name"] == "نام تازه"
+        linked = await client.get("/api/v1/patients/me/profile", headers=headers)
+        assert linked.json()["first_name"] == "نام تازه"
 
 
 @pytest.mark.asyncio
@@ -169,9 +213,9 @@ async def test_default_hours_and_timed_closure(clinic_database: tuple[Settings, 
             return response.json()["days"][0]["slots"]
 
         slots = await availability(saturday)
-        assert len(slots) == 18
-        assert datetime.fromisoformat(slots[0]["starts_at"]).astimezone(zone).time() == time(13)
-        assert datetime.fromisoformat(slots[-1]["ends_at"]).astimezone(zone).time() == time(22)
+        assert len(slots) == 8
+        assert datetime.fromisoformat(slots[0]["starts_at"]).astimezone(zone).time() == time(15)
+        assert datetime.fromisoformat(slots[-1]["ends_at"]).astimezone(zone).time() == time(21)
         assert await availability(friday) == []
         booking = {
             "doctor_id": doctor_id,
@@ -184,8 +228,8 @@ async def test_default_hours_and_timed_closure(clinic_database: tuple[Settings, 
         closure = {
             "date": saturday.isoformat(),
             "calendar": "gregorian",
-            "starts_at": "14:15",
-            "ends_at": "15:15",
+            "starts_at": "16:15",
+            "ends_at": "17:15",
             "reason": "تعطیلی ساعتی",
             "appointment_ids": [],
         }
@@ -208,7 +252,7 @@ async def test_default_hours_and_timed_closure(clinic_database: tuple[Settings, 
             )
         ).status_code == 204
         remaining = await availability(saturday)
-        assert len(remaining) == 15
+        assert len(remaining) == 6
         assert (
             await client.post("/api/v1/appointments", headers=headers, json=booking)
         ).status_code == 409
@@ -224,7 +268,7 @@ async def test_default_hours_and_timed_closure(clinic_database: tuple[Settings, 
             },
         )
         assert second_closure.status_code == 204, second_closure.text
-        assert len(await availability(saturday)) == 13
+        assert len(await availability(saturday)) == 4
         saved = await client.get("/api/v1/appointments/schedule/closures", headers=headers)
         assert {row["reason"] for row in saved.json()} == {"تعطیلی ساعتی", "جلسه دوم"}
         first = next(row for row in saved.json() if row["reason"] == "تعطیلی ساعتی")
@@ -232,14 +276,14 @@ async def test_default_hours_and_timed_closure(clinic_database: tuple[Settings, 
             f"/api/v1/appointments/schedule/closures/{first['id']}", headers=headers
         )
         assert deleted.status_code == 204
-        assert len(await availability(saturday)) == 16
+        assert len(await availability(saturday)) == 6
         second = next(row for row in saved.json() if row["reason"] == "جلسه دوم")
         assert (
             await client.delete(
                 f"/api/v1/appointments/schedule/closures/{second['id']}", headers=headers
             )
         ).status_code == 204
-        assert len(await availability(saturday)) == 18
+        assert len(await availability(saturday)) == 8
         rebooked = await client.post("/api/v1/appointments", headers=headers, json=booking)
         assert rebooked.status_code == 201, rebooked.text
 
@@ -343,8 +387,6 @@ async def test_patient_registration_approval_and_record_ownership(
                 "first_name": "بیمار",
                 "last_name": "آزمایشی",
                 "mobile": "\u06f0\u06f9\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9",
-                "birth_date": "\u06f1\u06f4\u06f0\u06f5-\u06f0\u06f1-\u06f0\u06f1",
-                "marital_status": "single",
                 "password": "patient-test-password-2026",
                 "password_confirmation": "patient-test-password-2026",
             },
@@ -558,7 +600,6 @@ async def test_password_recovery_rate_limit_otp_and_session_revocation(
                 "first_name": "بیمار",
                 "last_name": "بازیابی",
                 "mobile": "09130000000",
-                "birth_date": "1380-01-01",
                 "password": "patient-recovery-password-2026",
                 "password_confirmation": "patient-recovery-password-2026",
             },
@@ -889,6 +930,14 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
             "/api/v1/pharmacy/categories", headers=admin_headers, json={"name": "گیاهی"}
         )
         assert category.status_code == 201, category.text
+        unused = await client.post(
+            "/api/v1/pharmacy/categories", headers=admin_headers, json={"name": "آزمایشی"}
+        )
+        unused_path = f"/api/v1/pharmacy/categories/{unused.json()['id']}"
+        renamed = await client.put(unused_path, headers=admin_headers, json={"name": "جدید"})
+        assert renamed.status_code == 200, renamed.text
+        assert renamed.json()["name"] == "جدید"
+        assert (await client.delete(unused_path, headers=admin_headers)).status_code == 204
         medication = await client.post(
             "/api/v1/pharmacy/medications",
             headers=admin_headers,
@@ -907,6 +956,11 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
             },
         )
         assert medication.status_code == 201, medication.text
+        assert (
+            await client.delete(
+                f"/api/v1/pharmacy/categories/{category.json()['id']}", headers=admin_headers
+            )
+        ).status_code == 409
         assert len(medication.json()["code"]) == 32
         bulk_price = await client.post(
             "/api/v1/pharmacy/medications/bulk-price",

@@ -99,6 +99,12 @@ p { margin: 0; }
 .timeline small { display: block; color: var(--muted); }
 .timeline li > :last-child { margin-inline-start: auto; }
 .simple-list li > span:last-child { color: var(--muted); }
+.category-list li { display: grid; }
+.category-row,.category-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
+.category-row { justify-content: space-between; }
+.category-actions .form,.category-actions .actions { display: flex; gap: 0; }
+.category-actions .fields:empty { display: none; }
+.rx-selected { background: var(--sage); border-radius: 6px; outline: 2px solid var(--primary); }
 .grid-form,.form-grid,.details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem 1rem; }
 .form,.fields,.form-section { display: grid; gap: .82rem; min-width: 0; margin: 0; padding: 0; border: 0; }
 .form-section { padding-top: 1rem; border-top: 1px solid var(--line); }

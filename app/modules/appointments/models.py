@@ -14,6 +14,11 @@ class VisitType(StrEnum):
     TELEPHONE = "TELEPHONE"
 
 
+class VisitPurpose(StrEnum):
+    EXAMINATION = "EXAMINATION"
+    MANUAL_THERAPY = "MANUAL_THERAPY"
+
+
 class AppointmentStatus(StrEnum):
     PENDING = "PENDING"
     CONFIRMED = "CONFIRMED"
@@ -76,6 +81,7 @@ class Appointment(Model):
     starts_at = fields.DatetimeField()
     ends_at = fields.DatetimeField()
     visit_type = fields.CharEnumField(VisitType, max_length=20)
+    purpose = fields.CharEnumField(VisitPurpose, max_length=20, null=True)
     status = fields.CharEnumField(
         AppointmentStatus, max_length=20, default=AppointmentStatus.PENDING
     )

@@ -1,11 +1,9 @@
 """Validated identity and authentication API contracts."""
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
-
-from app.core.calendars import parse_api_date
 
 
 class PatientRegistration(BaseModel):
@@ -13,16 +11,9 @@ class PatientRegistration(BaseModel):
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str = Field(min_length=1, max_length=100)
     mobile: str = Field(min_length=10, max_length=16)
-    birth_date: date
-    marital_status: str | None = Field(default=None, max_length=20)
     referrer_name: str | None = Field(default=None, max_length=200)
     password: SecretStr = Field(min_length=1, max_length=200)
     password_confirmation: SecretStr = Field(min_length=1, max_length=200)
-
-    @field_validator("birth_date", mode="before")
-    @classmethod
-    def parse_birth_date(cls, value: str | date) -> date:
-        return parse_api_date(value)
 
     @field_validator("first_name", "last_name")
     @classmethod

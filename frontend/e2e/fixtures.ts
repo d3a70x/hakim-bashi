@@ -30,7 +30,7 @@ export async function seededPatient(request: APIRequestContext, token: string) {
   const mobile = phone()
   const last = `نمونه ${tag()}`
   const body = { first_name: 'بیمار', last_name: last, mobile, birth_date: '1997-08-21', marital_status: 'single' }
-  const account = await call<{ user: { id: number } }>(request, 'POST', '/auth/patients/register', { ...body, password, password_confirmation: password })
+  const account = await call<{ user: { id: number } }>(request, 'POST', '/auth/patients/register', { first_name: body.first_name, last_name: body.last_name, mobile, password, password_confirmation: password })
   await call(request, 'POST', `/patients/accounts/${account.user.id}/approve`, undefined, token)
   const record = await call<{ id: number }>(request, 'POST', '/patients', body, token)
   await call(request, 'POST', `/patients/${record.id}/link-account`, { account_id: account.user.id }, token)

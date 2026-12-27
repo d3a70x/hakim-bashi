@@ -19,6 +19,7 @@ from app.modules.appointments.models import (
     AppointmentStatus,
     BlockedPeriod,
     SchedulePeriod,
+    VisitPurpose,
     VisitType,
 )
 from app.modules.appointments.repository import AppointmentRepository
@@ -30,9 +31,9 @@ from app.modules.patients.models import MedicalRecord, PatientNotificationPrefer
 
 @dataclass(frozen=True)
 class DefaultPeriod:
-    starts_at: str = "13:00:00"
-    ends_at: str = "22:00:00"
-    appointment_minutes: int = 30
+    starts_at: str = "15:00:00"
+    ends_at: str = "21:00:00"
+    appointment_minutes: int = 45
     visit_type: VisitType = VisitType.IN_PERSON
     breaks: tuple[dict[str, str], ...] = ()
 
@@ -116,6 +117,7 @@ class AppointmentService:
         end: datetime | None,
         limit: int,
         offset: int,
+        newest_first: bool = False,
     ) -> tuple[list[Appointment], int]:
         if start is not None and end is not None and start >= end:
             raise BusinessRuleError("The appointment date range is invalid.")
@@ -127,6 +129,7 @@ class AppointmentService:
             end=end,
             limit=limit,
             offset=offset,
+            newest_first=newest_first,
         )
 
     async def get(self, appointment_id: int, actor: UserRecord) -> Appointment:
@@ -250,9 +253,16 @@ class AppointmentService:
         starts_at: datetime,
         visit_type: VisitType,
         patient_note: str | None,
+        purpose: VisitPurpose | None = None,
         actor: UserRecord,
         manual: bool,
     ) -> Appointment:
+        if (
+            visit_type == VisitType.IN_PERSON
+            and purpose == VisitPurpose.MANUAL_THERAPY
+            and not (patient_note or "").strip()
+        ):
+            raise BusinessRuleError("Manual therapy requires a description.")
         if starts_at.tzinfo is None:
             raise BusinessRuleError("Appointment start time must include a timezone offset.")
         start_local = starts_at.astimezone(self.zone)
@@ -283,6 +293,9 @@ class AppointmentService:
                     "ends_at": end_utc,
                     "visit_type": visit_type,
                     "patient_note": patient_note,
+                    "purpose": (purpose or VisitPurpose.EXAMINATION)
+                    if visit_type == VisitType.IN_PERSON
+                    else None,
                     "created_by_id": actor.id,
                     "status": AppointmentStatus.CONFIRMED if manual else AppointmentStatus.PENDING,
                 }

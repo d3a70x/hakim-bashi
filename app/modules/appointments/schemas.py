@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.calendars import parse_api_date
-from app.modules.appointments.models import AppointmentStatus, VisitType
+from app.modules.appointments.models import AppointmentStatus, VisitPurpose, VisitType
 
 
 class BreakPeriod(BaseModel):
@@ -99,6 +99,7 @@ class AppointmentWrite(BaseModel):
     doctor_id: int = Field(gt=0)
     starts_at: datetime
     visit_type: VisitType = VisitType.IN_PERSON
+    purpose: VisitPurpose | None = None
     patient_note: str | None = Field(default=None, max_length=1000)
 
 
@@ -107,6 +108,7 @@ class PatientAppointmentWrite(BaseModel):
     doctor_id: int = Field(gt=0)
     starts_at: datetime
     visit_type: VisitType = VisitType.IN_PERSON
+    purpose: VisitPurpose | None = None
     patient_note: str | None = Field(default=None, max_length=1000)
 
 
@@ -131,6 +133,7 @@ class AppointmentResponse(BaseModel):
     starts_at: datetime
     ends_at: datetime
     visit_type: VisitType
+    purpose: VisitPurpose | None
     status: AppointmentStatus
     patient_note: str | None
 

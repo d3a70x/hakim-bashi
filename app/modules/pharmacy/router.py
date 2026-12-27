@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, Path, Query, Response
 
 from app.modules.auth.dependencies import require_roles
 from app.modules.auth.models import Role, UserRecord
@@ -75,6 +75,26 @@ async def set_category_active(
     return MedicationCategoryResponse.model_validate(
         await service.set_category_active(category_id, active)
     )
+
+
+@router.put("/categories/{category_id}", response_model=MedicationCategoryResponse)
+async def update_category(
+    category_id: MedicationID,
+    payload: MedicationCategoryWrite,
+    service: PharmacyServiceDependency,
+    _: Manager,
+):
+    return MedicationCategoryResponse.model_validate(
+        await service.update_category(category_id, payload.name, payload.active)
+    )
+
+
+@router.delete("/categories/{category_id}", status_code=204)
+async def delete_category(
+    category_id: MedicationID, service: PharmacyServiceDependency, _: Manager
+):
+    await service.delete_category(category_id)
+    return Response(status_code=204)
 
 
 @router.post("/medications", response_model=MedicationResponse, status_code=201)

@@ -169,6 +169,23 @@ async def update_own_preferences(
     return PatientNotificationPreferenceResponse.model_validate(row)
 
 
+@router.patch(
+    "/accounts/{account_id}/profile",
+    tags=["Admin Patient Accounts"],
+    response_model=AccountResponse,
+)
+async def update_account_profile(
+    account_id: PatientID,
+    payload: PatientProfileUpdate,
+    service: PatientServiceDependency,
+    _: Manager,
+) -> AccountResponse:
+    user, record = await service.update_account_profile(
+        account_id, payload.model_dump(exclude_unset=True)
+    )
+    return account_response(user, record)
+
+
 @router.get("/accounts", tags=["Admin Patient Accounts"], response_model=list[AccountResponse])
 async def list_accounts(
     service: PatientServiceDependency,

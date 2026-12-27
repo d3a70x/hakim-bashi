@@ -21,6 +21,8 @@ export function Pharmacy() {
   const [category, setCategory] = useState('')
   const [mode, setMode] = useState('')
   const [dialog, setDialog] = useState<'bulk' | 'categories'>()
+  const [editingCategory, setEditingCategory] = useState<number>()
+  const [deletingCategory, setDeletingCategory] = useState<number>()
   const [chosen, setChosen] = useState<Medication[]>([])
   const delayed = useDebounce(search)
   const categories = useQuery({ queryKey: ['medication-categories'], queryFn: ({ signal }) => result(api.GET('/api/v1/pharmacy/categories', { signal })) })
@@ -51,10 +53,30 @@ export function Pharmacy() {
         await result(api.POST('/api/v1/pharmacy/categories', { body: { name: str(form, 'name'), active: true } }))
         await cache.invalidateQueries({ queryKey: ['medication-categories'] })
       }}><Field label="نام دسته‌بندی"><input name="name" required maxLength={100}/></Field></ActionForm>
-      <ul className="simple-list">{rows.map((row) => <li key={row.id}><span>{row.name}</span><ActionForm button={row.active ? 'غیرفعال کردن' : 'فعال کردن'} run={async () => {
-        await result(api.PATCH('/api/v1/pharmacy/categories/{category_id}', { params: { path: { category_id: row.id }, query: { active: !row.active } } }))
-        await cache.invalidateQueries({ queryKey: ['medication-categories'] })
-      }}/></li>)}</ul></div>}</Load></Dialog>}
+      <ul className="simple-list category-list">{rows.map((row) => <li key={row.id}>
+        <div className="category-row">
+          <strong>{row.name}</strong>
+          <div className="category-actions">
+            <button type="button" className="btn" onClick={() => { setEditingCategory(editingCategory === row.id ? undefined : row.id); setDeletingCategory(undefined) }}>{editingCategory === row.id ? 'انصراف' : 'ویرایش'}</button>
+            <button type="button" className="btn" onClick={() => { setDeletingCategory(row.id); setEditingCategory(undefined) }}>حذف</button>
+            <ActionForm button={row.active ? 'غیرفعال کردن' : 'فعال کردن'} run={async () => {
+              await result(api.PATCH('/api/v1/pharmacy/categories/{category_id}', { params: { path: { category_id: row.id }, query: { active: !row.active } } }))
+              await cache.invalidateQueries({ queryKey: ['medication-categories'] })
+            }}/>
+          </div>
+        </div>
+        {editingCategory === row.id && <ActionForm button="ذخیرهٔ نام" run={async (form) => {
+          await result(api.PUT('/api/v1/pharmacy/categories/{category_id}', { params: { path: { category_id: row.id } }, body: { name: str(form, 'name'), active: row.active } }))
+          await Promise.all(['medication-categories', 'medications', 'medication'].map((key) => cache.invalidateQueries({ queryKey: [key] })))
+          setEditingCategory(undefined)
+        }}><Field label="نام دسته‌بندی"><input name="name" defaultValue={row.name} required maxLength={100}/></Field></ActionForm>}
+        {deletingCategory === row.id && <ActionForm button="تأیید حذف دسته‌بندی" run={async () => {
+          await result(api.DELETE('/api/v1/pharmacy/categories/{category_id}', { params: { path: { category_id: row.id } } }))
+          if (category === String(row.id)) { setCategory(''); setOffset(0) }
+          await cache.invalidateQueries({ queryKey: ['medication-categories'] })
+          setDeletingCategory(undefined)
+        }}><p>دسته‌بندی «{row.name}» حذف شود؟</p><button type="button" className="text-link" onClick={() => setDeletingCategory(undefined)}>انصراف</button></ActionForm>}
+      </li>)}</ul></div>}</Load></Dialog>}
   </Page>
 }
 function MedicationFields({ row, categories }: { row?: Medication; categories: Schema<'MedicationCategoryResponse'>[] }) {

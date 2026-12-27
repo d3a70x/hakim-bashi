@@ -6,7 +6,7 @@ import { Eye, EyeOff, Hourglass, KeyRound, UserRound } from 'lucide-react'
 import { z } from 'zod'
 import { api, ApiError, result, session } from '../lib/api'
 import { ascii, mobile } from '../lib/format'
-import { ActionForm, Badge, DateField, dateValue, ErrorState, Field, Select, str } from '../components/ui'
+import { ActionForm, Badge, ErrorState, Field, str } from '../components/ui'
 import { useIdentity } from '../components/session'
 
 function Password({ name, autoComplete = 'new-password', minLength = 12 }: { name: string; autoComplete?: string; minLength?: number }) {
@@ -58,22 +58,19 @@ export function Register() {
   const navigate = useNavigate()
   return <div className="auth-card"><h1>ثبت‌نام بیمار</h1><p>پس از تأیید مطب می‌توانید وارد حساب خود شوید.</p>
     <ActionForm button="ارسال درخواست عضویت" run={async (form) => {
-      const birth = dateValue(form, 'birth_date')
       const phone = mobile(str(form, 'mobile'))
-      if (!birth || !/^09\d{9}$/.test(phone) || form.get('password') !== form.get('password_confirmation')) {
-        throw new ApiError(422, { errors: [{ location: [!birth ? 'birth_date' : !/^09\d{9}$/.test(phone) ? 'mobile' : 'password'] }] })
+      if (!/^09\d{9}$/.test(phone) || form.get('password') !== form.get('password_confirmation')) {
+        throw new ApiError(422, { errors: [{ location: [!/^09\d{9}$/.test(phone) ? 'mobile' : 'password'] }] })
       }
       const response = await result(api.POST('/api/v1/auth/patients/register', { body: {
-        first_name: str(form, 'first_name'), last_name: str(form, 'last_name'), mobile: phone, birth_date: birth,
-        marital_status: str(form, 'marital_status'), referrer_name: str(form, 'referrer_name') || null,
+        first_name: str(form, 'first_name'), last_name: str(form, 'last_name'), mobile: phone,
+        referrer_name: str(form, 'referrer_name') || null,
         password: String(form.get('password')), password_confirmation: String(form.get('password_confirmation')),
       } }))
       navigate('/registration-status', { replace: true, state: { status: response.user.status } })
     }}>
       <div className="form-grid"><Field label="نام"><input name="first_name" required maxLength={100} autoComplete="given-name"/></Field><Field label="نام خانوادگی"><input name="last_name" required maxLength={100} autoComplete="family-name"/></Field></div>
       <Field label="شماره تلفن همراه"><input name="mobile" dir="ltr" inputMode="tel" autoComplete="tel" required/></Field>
-      <DateField caption="تاریخ تولد شمسی" name="birth_date" required/>
-      <Field label="وضعیت تأهل"><Select name="marital_status" options={['unspecified', 'single', 'married']}/></Field>
       <Field label="نام معرف"><input name="referrer_name" maxLength={200}/></Field>
       <Field label="رمز عبور"><Password name="password" minLength={1}/></Field><Field label="تکرار رمز عبور"><Password name="password_confirmation" minLength={1}/></Field>
     </ActionForm><div className="auth-links"><Link to="/login">بازگشت به ورود</Link></div></div>

@@ -50,7 +50,7 @@ export function Accounts() {
   const [offset, setOffset] = useState(0)
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<Schema<'AccountResponse'> | null>(null)
-  const [action, setAction] = useState<AccountAction | 'history' | 'link' | null>(null)
+  const [action, setAction] = useState<AccountAction | 'history' | 'link' | 'profile' | null>(null)
   const delayed = useDebounce(search)
   const list = useQuery({ queryKey: ['accounts', filter, delayed, offset], queryFn: ({ signal }) => result(api.GET('/api/v1/patients/accounts', {
     signal, params: { query: { status: filter || undefined, search: delayed ? patientSearch(delayed) : undefined, limit: 20, offset } },
@@ -74,6 +74,7 @@ export function Accounts() {
     <Load query={list}>{(items) => <><Table headings={['بیمار', 'تلفن همراه', 'ثبت‌نام', 'شماره پرونده', 'معرف', 'وضعیت', 'عملیات']} rows={items.map((row) => ({
       key: row.id, cells: [`${row.first_name} ${row.last_name}`, <bdi>{row.mobile}</bdi>, date(row.created_at), row.record_id ? <Link to={`/admin/patients/${row.record_id}`}><bdi>{row.record_number}</bdi></Link> : '—', row.referrer_name || '—', <Badge value={row.status}/>,
         <div className="row-actions">
+          <button className="text-link" onClick={() => choose(row, 'profile')}>ویرایش مشخصات</button>
           {row.status === 'PENDING' && <><button className="text-link" onClick={() => choose(row, 'approve')}>تأیید عضویت</button><button className="text-link danger-text" onClick={() => choose(row, 'reject')}>رد درخواست</button></>}
           {row.status === 'APPROVED' && <><button className="text-link" onClick={() => choose(row, 'suspend')}>مسدودسازی</button>{!row.record_id && <button className="text-link" onClick={() => choose(row, 'link')}>اتصال پرونده</button>}</>}
           {['SUSPENDED', 'REJECTED'].includes(row.status) && <button className="text-link" onClick={() => choose(row, 'reactivate')}>رفع مسدودیت</button>}
@@ -81,9 +82,19 @@ export function Accounts() {
           <button className="text-link" onClick={() => choose(row, 'history')}>تاریخچه</button>
         </div>],
     }))}/><Pagination offset={offset} size={20} last={items.length < 20} onChange={setOffset}/></>}</Load></Panel>
-    {selected && action && <Dialog title={action === 'history' ? 'تاریخچهٔ وضعیت' : action === 'link' ? 'اتصال به پرونده' : accountAction[action]} close={() => setSelected(null)}>
+    {selected && action && <Dialog title={action === 'profile' ? 'ویرایش مشخصات کاربر' : action === 'history' ? 'تاریخچهٔ وضعیت' : action === 'link' ? 'اتصال به پرونده' : accountAction[action]} close={() => setSelected(null)}>
       <p>{selected.first_name} {selected.last_name}</p>
-      {action === 'history' ? <Load query={history}>{(rows) => <Table headings={['تاریخ', 'وضعیت قبلی', 'وضعیت جدید', 'دلیل']} rows={rows.map((event, index) => ({ key: index, cells: [date(event.created_at), label(event.old_status), <Badge value={event.new_status}/>, event.reason || '—'] }))}/>}</Load>
+      {action === 'profile' ? <ActionForm button="ذخیرهٔ مشخصات" run={async (form) => {
+        await result(api.PATCH('/api/v1/patients/accounts/{account_id}/profile', { params: { path: { account_id: selected.id } }, body: {
+          first_name: str(form, 'first_name'), last_name: str(form, 'last_name'),
+          marital_status: optional(form, 'marital_status'), referrer_name: optional(form, 'referrer_name'),
+        } }))
+        await done()
+      }}><Field label="نام"><input name="first_name" defaultValue={selected.first_name} required maxLength={100}/></Field>
+        <Field label="نام خانوادگی"><input name="last_name" defaultValue={selected.last_name} required maxLength={100}/></Field>
+        <Field label="وضعیت تأهل"><Select name="marital_status" value={selected.marital_status ?? ''} placeholder="مشخص نشده" options={[{ value: 'single', title: 'مجرد' }, { value: 'married', title: 'متأهل' }]}/></Field>
+        <Field label="معرف"><input name="referrer_name" defaultValue={selected.referrer_name ?? ''} maxLength={200}/></Field></ActionForm>
+        : action === 'history' ? <Load query={history}>{(rows) => <Table headings={['تاریخ', 'وضعیت قبلی', 'وضعیت جدید', 'دلیل']} rows={rows.map((event, index) => ({ key: index, cells: [date(event.created_at), label(event.old_status), <Badge value={event.new_status}/>, event.reason || '—'] }))}/>}</Load>
         : action === 'link' ? <ActionForm button="اتصال پرونده" run={async (form) => {
           await result(api.POST('/api/v1/patients/{record_id}/link-account', { params: { path: { record_id: int(form, 'record') } }, body: { account_id: selected.id } })); await done()
         }}><Field label="شناسهٔ پرونده"><input name="record" required inputMode="numeric"/></Field><Link to="/admin/patients">جست‌وجوی پرونده</Link></ActionForm>

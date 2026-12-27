@@ -92,6 +92,7 @@ def appointment_response(row) -> AppointmentResponse:
         visit_type=row.visit_type,
         status=row.status,
         patient_note=row.patient_note,
+        purpose=row.purpose,
     )
 
 
@@ -171,6 +172,7 @@ async def manual_appointment(
         starts_at=payload.starts_at,
         visit_type=payload.visit_type,
         patient_note=payload.patient_note,
+        purpose=payload.purpose,
         actor=actor,
         manual=True,
     )
@@ -195,6 +197,7 @@ async def book_appointment(
         starts_at=payload.starts_at,
         visit_type=payload.visit_type,
         patient_note=payload.patient_note,
+        purpose=payload.purpose,
         actor=actor,
         manual=False,
     )
@@ -233,6 +236,7 @@ async def list_appointments(
         end=end_dt,
         limit=limit,
         offset=offset,
+        newest_first=actor.role != Role.PATIENT,
     )
     return AppointmentPage(
         items=[appointment_response(row) for row in rows], total=total, limit=limit, offset=offset

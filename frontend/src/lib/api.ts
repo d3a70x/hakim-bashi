@@ -9,6 +9,9 @@ type TokenPair = Schema<'TokenPair'>
 type Problem = { detail?: string; code?: string; errors?: { location?: (string | number)[]; code?: string }[] }
 
 const messages: Record<string, string> = {
+  'Move the medications to another category before deleting it.': 'این دسته‌بندی دارو دارد. ابتدا داروها را به دستهٔ دیگری منتقل کنید.',
+  'Medication category already exists.': 'دسته‌بندی با این نام وجود دارد.',
+  'Category name cannot be blank.': 'نام دسته‌بندی نباید خالی باشد.',
   'Invalid credentials.': 'اطلاعات ورود صحیح نیست.',
   'This account is awaiting approval.': 'حساب شما در انتظار تأیید مطب است.',
   'This account cannot sign in.': 'ورود با این حساب امکان‌پذیر نیست. برای پیگیری با مطب تماس بگیرید.',

@@ -128,6 +128,36 @@ class PatientService:
         await record.save(update_fields=(*fields, "updated_at"))
         return record
 
+    async def update_account_profile(
+        self, account_id: int, values: dict[str, Any]
+    ) -> tuple[UserRecord, MedicalRecord | None]:
+        values = {
+            key: value.strip() if isinstance(value, str) else value for key, value in values.items()
+        }
+        for field in ("first_name", "last_name"):
+            if field in values and not values[field]:
+                raise BusinessRuleError("Patient name fields cannot be blank.")
+        if not values:
+            raise BusinessRuleError("No profile fields were provided.")
+        async with self.transaction():
+            user = await self.repository.account(account_id, lock=True)
+            if user is None:
+                raise NotFoundError("Patient account not found.")
+            record = await self.repository.linked_record_for_account(account_id)
+            if record is not None and record.archived_at is None:
+                record_values = {
+                    "first_name": record.first_name,
+                    "last_name": record.last_name,
+                    "birth_date": record.birth_date,
+                    "mobile": record.mobile,
+                    **values,
+                }
+                if await self.repository.duplicate(record_values, excluding_id=record.id):
+                    raise ConflictError("A matching patient record already exists.")
+                await self.repository.update(record, values)
+            await self.repository.save_account_profile(user, values)
+        return user, record
+
     async def preferences(self, user: UserRecord) -> PatientNotificationPreference:
         if user.role != Role.PATIENT:
             raise AuthorizationError("Patient sign-in is required.")

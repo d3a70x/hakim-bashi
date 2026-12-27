@@ -67,8 +67,6 @@ class AuthService:
                 "password_hash": hash_password(payload.password.get_secret_value()),
                 "first_name": payload.first_name,
                 "last_name": payload.last_name,
-                "birth_date": payload.birth_date,
-                "marital_status": payload.marital_status,
                 "referrer_name": payload.referrer_name,
                 "role": Role.PATIENT,
                 "status": AccountStatus.PENDING,

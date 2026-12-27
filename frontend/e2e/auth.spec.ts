@@ -9,7 +9,8 @@ test('registers a patient, blocks login while pending, approves, creates and lin
   await page.getByLabel('نام', { exact: true }).fill('بیمار')
   await page.getByLabel('نام خانوادگی').fill(name)
   await page.getByLabel('شماره تلفن همراه').fill(mobile)
-  await page.getByLabel('تاریخ تولد شمسی').fill('۱۳۷۶/۰۵/۳۰')
+  await expect(page.getByLabel('تاریخ تولد شمسی')).toHaveCount(0)
+  await expect(page.getByLabel('وضعیت تأهل')).toHaveCount(0)
   await page.getByLabel('رمز عبور', { exact: true }).fill(password)
   await page.getByLabel('تکرار رمز عبور').fill(password)
   await page.getByRole('button', { name: 'ارسال درخواست عضویت' }).click()
@@ -84,7 +85,7 @@ test('registers a patient, blocks login while pending, approves, creates and lin
 test('rejects, reactivates and suspends membership with a visible status history', async ({ page, request }) => {
   const mobile = phone()
   const last = `مردود ${tag()}`
-  await call(request, 'POST', '/auth/patients/register', { first_name: 'بیمار', last_name: last, mobile, birth_date: '1997-08-21', password, password_confirmation: password })
+  await call(request, 'POST', '/auth/patients/register', { first_name: 'بیمار', last_name: last, mobile, password, password_confirmation: password })
   await login(page, 'admin')
   await page.goto('/admin/users/pending')
   const row = page.getByRole('row').filter({ hasText: last })

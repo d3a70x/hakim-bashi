@@ -92,6 +92,11 @@ class PatientRepository:
         query = UserRecord.filter(id=user_id, role=Role.PATIENT)
         return await query.select_for_update().first() if lock else await query.first()
 
+    async def save_account_profile(self, user: UserRecord, values: dict[str, Any]) -> None:
+        for field, value in values.items():
+            setattr(user, field, value)
+        await user.save(update_fields=(*values.keys(), "updated_at"))
+
     async def account_list(
         self, status: AccountStatus | None, search: str | None, limit: int, offset: int
     ) -> tuple[list[UserRecord], int]:

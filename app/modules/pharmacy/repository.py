@@ -20,8 +20,12 @@ class PharmacyRepository:
     async def create_category(self, values: dict[str, Any]):
         return await MedicationCategory.create(**values)
 
-    async def category(self, category_id: int):
-        return await MedicationCategory.get_or_none(id=category_id)
+    async def category(self, category_id: int, *, lock: bool = False):
+        query = MedicationCategory.filter(id=category_id)
+        return await (query.select_for_update() if lock else query).first()
+
+    async def category_has_medications(self, category_id: int) -> bool:
+        return await Medication.filter(category_id=category_id).exists()
 
     async def create_medication(self, values: dict[str, Any]):
         row = await Medication.create(**values)

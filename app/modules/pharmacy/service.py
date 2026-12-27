@@ -6,6 +6,8 @@ from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
+from tortoise.exceptions import IntegrityError
+
 from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.modules.auth.models import UserRecord
 from app.modules.pharmacy.models import InventoryMovementType, Medication
@@ -27,7 +29,32 @@ class PharmacyService:
     async def create_category(self, name: str):
         if not name.strip():
             raise BusinessRuleError("Category name cannot be blank.")
-        return await self.repository.create_category({"name": name.strip()})
+        try:
+            return await self.repository.create_category({"name": name.strip()})
+        except IntegrityError as error:
+            raise ConflictError("Medication category already exists.") from error
+
+    async def update_category(self, category_id: int, name: str, active: bool):
+        if not name.strip():
+            raise BusinessRuleError("Category name cannot be blank.")
+        row = await self.repository.category(category_id)
+        if row is None:
+            raise NotFoundError("Medication category not found.")
+        row.name, row.active = name.strip(), active
+        try:
+            await row.save(update_fields=("name", "active"))
+        except IntegrityError as error:
+            raise ConflictError("Medication category already exists.") from error
+        return row
+
+    async def delete_category(self, category_id: int) -> None:
+        async with self.transaction():
+            row = await self.repository.category(category_id, lock=True)
+            if row is None:
+                raise NotFoundError("Medication category not found.")
+            if await self.repository.category_has_medications(category_id):
+                raise ConflictError("Move the medications to another category before deleting it.")
+            await row.delete()
 
     async def set_category_active(self, category_id: int, active: bool):
         row = await self.repository.category(category_id)
@@ -38,29 +65,31 @@ class PharmacyService:
         return row
 
     async def create_medication(self, values: dict[str, Any]):
-        category = await self.repository.category(int(values["category_id"]))
-        if category is None or not category.active:
-            raise NotFoundError("Active medication category not found.")
         values["sale_price"] = Decimal(int(values["sale_price"]))
         values["code"] = uuid4().hex
-        return await self.repository.create_medication(values)
+        async with self.transaction():
+            category = await self.repository.category(int(values["category_id"]), lock=True)
+            if category is None or not category.active:
+                raise NotFoundError("Active medication category not found.")
+            return await self.repository.create_medication(values)
 
     async def update_medication(self, medication_id: int, values: dict[str, Any]):
-        row = await self.repository.medication(medication_id)
-        if row is None:
-            raise NotFoundError("Medication not found.")
-        category = await self.repository.category(int(values["category_id"]))
-        if category is None or not category.active:
-            raise NotFoundError("Active medication category not found.")
-        new_price = Decimal(int(values.pop("sale_price")))
-        if new_price != row.sale_price:
-            raise ConflictError(
-                "Update medication prices through the price endpoint to preserve history."
-            )
-        for key, value in values.items():
-            setattr(row, key, value)
-        await self.repository.save(row)
-        return row
+        async with self.transaction():
+            row = await self.repository.medication(medication_id, lock=True)
+            if row is None:
+                raise NotFoundError("Medication not found.")
+            category = await self.repository.category(int(values["category_id"]), lock=True)
+            if category is None or not category.active:
+                raise NotFoundError("Active medication category not found.")
+            new_price = Decimal(int(values.pop("sale_price")))
+            if new_price != row.sale_price:
+                raise ConflictError(
+                    "Update medication prices through the price endpoint to preserve history."
+                )
+            for key, value in values.items():
+                setattr(row, key, value)
+            await self.repository.save(row)
+            return row
 
     async def list_medications(self, search, category_id, low_stock, active, limit, offset):
         return await self.repository.list_medications(

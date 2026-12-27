@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Phone, Plus, Stethoscope } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, ApiError, result, type Schema } from '../lib/api'
@@ -45,11 +45,12 @@ export function Booking({ patient = true, reschedule, initialPatient = 0, onComp
   const [patientId, setPatientId] = useState(initialPatient)
   const [search, setSearch] = useState('')
   const delayed = useDebounce(search)
-  const [selectedDoctor, setDoctor] = useState(reschedule?.doctor_id ?? (role?.role === 'DOCTOR' ? role.id : 0))
+  const [selectedDoctor] = useState(reschedule?.doctor_id ?? (role?.role === 'DOCTOR' ? role.id : 0))
   const doctors = useQuery({ queryKey: ['bookable-doctors'], enabled: !reschedule,
     queryFn: ({ signal }) => result(api.GET('/api/v1/appointments/doctors', { signal })) })
-  const doctor = selectedDoctor || (doctors.data?.length === 1 ? doctors.data[0].id : 0)
+  const doctor = selectedDoctor || doctors.data?.[0]?.id || 0
   const [type, setType] = useState<VisitType>(reschedule?.visit_type ?? 'IN_PERSON')
+  const [purpose, setPurpose] = useState<'EXAMINATION' | 'MANUAL_THERAPY'>(reschedule?.purpose ?? 'EXAMINATION')
   const [start, setStart] = useState(weekStart(today()))
   const [selected, setSelected] = useState('')
   const [slot, setSlot] = useState<Slot>()
@@ -66,7 +67,8 @@ export function Booking({ patient = true, reschedule, initialPatient = 0, onComp
   function clearSelection() { setSelected(''); setSlot(undefined); setReview(false) }
   async function save(form: FormData) {
     if (!slot) return
-    const base = { doctor_id: doctor, starts_at: slot.starts_at, visit_type: type, patient_note: optional(form, 'note') }
+    const base = { doctor_id: doctor, starts_at: slot.starts_at, visit_type: type,
+      purpose: type === 'IN_PERSON' ? purpose : null, patient_note: optional(form, 'note') }
     try {
       const row = reschedule ? await result(api.POST('/api/v1/appointments/{appointment_id}/reschedule', {
         params: { path: { appointment_id: reschedule.id } }, body: { starts_at: slot.starts_at, reason: optional(form, 'note') },
@@ -86,13 +88,13 @@ export function Booking({ patient = true, reschedule, initialPatient = 0, onComp
     {!patient && !reschedule && <Panel title="بیمار"><SearchBox value={search} onChange={(value) => { setSearch(value); setPatientId(0) }} placeholder="جست‌وجوی نام یا شماره پرونده"/>
       {patientId > 0 && <p>پروندهٔ انتخاب‌شده {number(patientId)}</p>}{delayed && <Load query={records}>{({ items }) => <ul className="simple-list">{items.map((item) => <li key={item.id}><button className="text-link" onClick={() => setPatientId(item.id)}>{item.first_name} {item.last_name} · <bdi>{item.record_number}</bdi></button></li>)}</ul>}</Load>}
       <Link className="text-link" to="/admin/patients/new?from=booking">تشکیل پرونده برای بیمار جدید</Link></Panel>}
-    <Panel title={reschedule ? 'زمان جدید' : 'نوع مراجعه و پزشک'}>{!reschedule && <><div className="choice-grid">{visitTypes.map((choice) =>
+    <Panel title={reschedule ? 'زمان جدید' : 'نوع مراجعه'}>{!reschedule && <><div className="choice-grid">{visitTypes.map((choice) =>
       <button key={choice} type="button" className={`choice ${choice === type ? 'active' : ''}`} aria-pressed={choice === type} onClick={() => { setType(choice); clearSelection() }}>
         {choice === 'IN_PERSON' ? <Stethoscope size={21}/> : <Phone size={20}/>} {label(choice)}</button>)}</div>
-      {role?.role === 'DOCTOR' ? <p className="muted">برنامهٔ پزشک واردشده</p> : <Load query={doctors}>{(rows) => rows.length
-        ? <Field label="پزشک یا نوبت عمومی"><Select value={doctor ? String(doctor) : ''} placeholder="انتخاب پزشک" options={rows.map((row) => ({ value: String(row.id), title: row.name }))}
-          onChange={(value) => { setDoctor(Number(value)); clearSelection() }}/></Field>
-        : <Empty text="در حال حاضر برنامهٔ قابل رزروی تعریف نشده است."/>}</Load>}</>}</Panel>
+      {type === 'IN_PERSON' && <Field label="نوع خدمت"><Select value={purpose} onChange={(value) => setPurpose(value as typeof purpose)}
+        options={[{ value: 'EXAMINATION', title: 'معاینه' }, { value: 'MANUAL_THERAPY', title: 'یداوی' }]}/></Field>}
+      {doctors.isError && <ErrorState error={doctors.error}/>}
+      {doctors.isSuccess && !doctor && <Empty text="در حال حاضر برنامهٔ قابل رزروی تعریف نشده است."/>}</>}</Panel>
     <Panel title="انتخاب تاریخ"><div className="calendar-toolbar"><button className="icon-btn" aria-label="چهار هفتهٔ قبل" onClick={() => { setStart(addDays(start, -28)); clearSelection() }}><ChevronRight size={21}/></button>
       <h3>{monthLabel(start)}{monthLabel(start) !== monthLabel(addDays(start, 27)) && ` تا ${monthLabel(addDays(start, 27))}`}</h3>
       <button className="icon-btn" aria-label="چهار هفتهٔ بعد" onClick={() => { setStart(addDays(start, 28)); clearSelection() }}><ChevronLeft size={21}/></button></div>
@@ -103,7 +105,6 @@ export function Booking({ patient = true, reschedule, initialPatient = 0, onComp
         return availability.slots.some((entry) => entry.visit_type === type) ? 'open' : 'unavailable'
       }} choose={(day) => { setSelected(day); setSlot(undefined); setReview(false); void available.refetch() }}/>
       <div className="calendar-legend"><span><i className="legend-open"/> دارای ساعت آزاد</span><span><i/> غیرقابل رزرو</span><span><i className="legend-selected"/> تاریخ انتخاب‌شده</span></div>
-      {doctor === 0 && <p className="muted">برای دیدن ساعت‌های آزاد، پزشک یا نوبت عمومی را انتخاب کنید.</p>}
       {available.isFetching && <p role="status" className="muted">در حال بررسی ظرفیت نوبت‌ها…</p>}
       {available.isError && <ErrorState error={available.error} retry={() => void available.refetch()}/>}
     </Panel>
@@ -117,7 +118,7 @@ export function Booking({ patient = true, reschedule, initialPatient = 0, onComp
   </div><aside className="booking-summary"><Panel title="خلاصهٔ نوبت"><dl className="details compact"><div><dt>نوع مراجعه</dt><dd>{label(type)}</dd></div><div><dt>تاریخ</dt><dd>{date(selected)}</dd></div><div><dt>ساعت</dt><dd>{slot ? time(slot.starts_at) : '—'}</dd></div></dl>
     <button className="btn wide" disabled={!slot || available.isFetching || !times.some((item) => item.starts_at === slot.starts_at) || (!patient && !reschedule && !patientId)} onClick={() => setReview(true)}>بررسی و تأیید نوبت</button></Panel></aside>
     {review && <Dialog title="تأیید نوبت" close={() => setReview(false)}><p>{label(type)} · {date(selected)} · {slot ? time(slot.starts_at) : '—'}</p>
-      <ActionForm button={reschedule ? 'تأیید جابه‌جایی' : 'ثبت نوبت'} disabled={!slot || available.isFetching} run={save}><Field label={reschedule ? 'دلیل جابه‌جایی' : 'یادداشت نوبت'}><textarea name="note" maxLength={reschedule ? 500 : 1000}/></Field></ActionForm></Dialog>}
+      <ActionForm button={reschedule ? 'تأیید جابه‌جایی' : 'ثبت نوبت'} disabled={!slot || available.isFetching} run={save}><Field label={reschedule ? 'دلیل جابه‌جایی' : purpose === 'MANUAL_THERAPY' && type === 'IN_PERSON' ? 'توضیحات یداوی (ماساژ، بادکش، حجامت و ...)' : 'یادداشت نوبت'}><textarea name="note" required={!reschedule && type === 'IN_PERSON' && purpose === 'MANUAL_THERAPY'} maxLength={reschedule ? 500 : 1000}/></Field></ActionForm></Dialog>}
   </div>
 }
 
@@ -138,6 +139,14 @@ export function AppointmentList({ patient = false }: { patient?: boolean }) {
   const [offset, setOffset] = useState(0)
   const [filter, setFilter] = useState('')
   const cache = useQueryClient()
+  const confirm = useMutation({
+    mutationFn: (id: number) => result(api.POST('/api/v1/appointments/{appointment_id}/confirm', {
+      params: { path: { appointment_id: id } },
+    })),
+    onSuccess: async () => {
+      await Promise.all(['appointment', 'appointments', 'availability', 'dashboard'].map((key) => cache.invalidateQueries({ queryKey: [key] })))
+    },
+  })
   const start = view === 'daily' ? day : view === 'weekly' ? weekStart(day) : weekStart(jalaliMonthStart(day))
   const end = addDays(start, view === 'daily' ? 0 : view === 'weekly' ? 6 : 41)
   const query = useQuery({ queryKey: ['appointments', patient, start, end, filter, offset], queryFn: ({ signal }) =>
@@ -163,7 +172,7 @@ export function AppointmentList({ patient = false }: { patient?: boolean }) {
             {items.slice(0, 3).map((item) => <span className="calendar-event" key={item.id}>{time(item.starts_at)} · {item.patient_name}</span>)}</div>
         })}</div></div>}
     </Panel>}
-    <Panel title={patient ? 'نوبت‌های پیش رو و گذشته' : 'فهرست نوبت‌ها'}><Field label="وضعیت نوبت"><Select value={filter} onChange={(value) => { setFilter(value); setOffset(0) }} placeholder="همه" options={['PENDING', 'CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED', 'NO_SHOW']}/></Field>
+    <Panel title={patient ? 'نوبت‌های پیش رو و گذشته' : 'فهرست نوبت‌ها'}>{confirm.isError && <ErrorState error={confirm.error}/>}<Field label="وضعیت نوبت"><Select value={filter} onChange={(value) => { setFilter(value); setOffset(0) }} placeholder="همه" options={['PENDING', 'CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED', 'NO_SHOW']}/></Field>
       <Load query={query}>{({ items, total }) => <><Table headings={patient ? ['پزشک', 'زمان', 'نوع', 'وضعیت', 'عملیات'] : ['بیمار', 'پزشک', 'زمان', 'نوع', 'وضعیت', 'عملیات']} rows={items.map((row) => {
         const mutable = row.status === 'PENDING' || row.status === 'CONFIRMED'
         const next: (Transition | 'reschedule')[] = []
@@ -175,8 +184,11 @@ export function AppointmentList({ patient = false }: { patient?: boolean }) {
           next.push('no-show')
         }
         return { key: row.id, cells: [...(patient ? [] : [<Link to={`/admin/patients/${row.patient_id}`}>{row.patient_name}</Link>]), row.doctor_name,
-          `${date(row.starts_at)} · ${time(row.starts_at)}`, label(row.visit_type), <Badge value={row.status}/>,
-          <div className="row-actions"><button className="text-link" onClick={() => { setActive(row); setModal('detail') }}>جزئیات</button>{next.map((action) => <button className="text-link" key={action} onClick={() => { setActive(row); setModal(action) }}>{action === 'reschedule' ? 'جابه‌جایی' : transition[action]}</button>)}
+          `${date(row.starts_at)} · ${time(row.starts_at)}`, `${label(row.visit_type)}${row.purpose ? ` · ${row.purpose === 'MANUAL_THERAPY' ? 'یداوی' : 'معاینه'}` : ''}`, <Badge value={row.status}/>,
+          <div className="row-actions"><button className="text-link" onClick={() => { setActive(row); setModal('detail') }}>جزئیات</button>{next.map((action) => <button className="text-link" key={action} disabled={action === 'confirm' && confirm.isPending} onClick={() => {
+            if (action === 'confirm') { confirm.mutate(row.id); return }
+            setActive(row); setModal(action)
+          }}>{action === 'reschedule' ? 'جابه‌جایی' : transition[action]}</button>)}
           {!patient && (doctor || role?.role === 'SUPER_ADMIN') && ['CHECKED_IN', 'COMPLETED'].includes(row.status) &&
             <Link to={`/admin/patients/${row.patient_id}/examinations/new?appointment=${row.id}&type=${row.visit_type}`}>شروع معاینه</Link>}</div>] }
       })}/><Pagination offset={offset} size={20} last={offset + 20 >= total} onChange={setOffset}/></>}</Load>
@@ -185,7 +197,7 @@ export function AppointmentList({ patient = false }: { patient?: boolean }) {
     {modal === 'detail' && <Dialog title="جزئیات نوبت" close={() => setModal(null)}><Load query={appointment}>{(row) => <dl className="details">
       <div><dt>شمارهٔ نوبت</dt><dd>{number(row.id)}</dd></div><div><dt>پزشک</dt><dd>{row.doctor_name}</dd></div>
       <div><dt>تاریخ و ساعت</dt><dd>{date(row.starts_at)} · {time(row.starts_at)}</dd></div><div><dt>نوع مراجعه</dt><dd>{label(row.visit_type)}</dd></div>
-      <div><dt>وضعیت</dt><dd><Badge value={row.status}/></dd></div><div><dt>یادداشت نوبت</dt><dd>{row.patient_note || '—'}</dd></div>
+      <div><dt>وضعیت</dt><dd><Badge value={row.status}/></dd></div><div><dt>نوع خدمت</dt><dd>{row.purpose === 'MANUAL_THERAPY' ? 'یداوی' : row.purpose === 'EXAMINATION' ? 'معاینه' : '—'}</dd></div><div><dt>یادداشت نوبت</dt><dd>{row.patient_note || '—'}</dd></div>
     </dl>}</Load></Dialog>}
     {modal && modal in transition && active && <Dialog title={transition[modal as Transition]} close={() => setModal(null)}><ActionForm button="تأیید" run={async (form) => {
       await result(api.POST(transitionPaths[modal as Transition], { params: { path: { appointment_id: active.id } }, body: { reason: optional(form, 'reason') } }))
@@ -244,8 +256,8 @@ export function Schedule() {
       }}><div className="form-grid">
         <label className="check"><input type="checkbox" checked={specific} onChange={(event) => setSpecific(event.target.checked)}/> فقط در یک تاریخ مشخص</label>
         {specific ? <DateField caption="تاریخ شمسی" name="specific" required/> : <Field label="روز هفته"><Select name="weekday" options={weekdays.map((title, index) => ({ value: String(index), title }))}/></Field>}
-        <Field label="آغاز ویزیت"><input name="start" type="time" defaultValue="13:00" required/></Field><Field label="پایان ویزیت"><input name="end" type="time" defaultValue="22:00" required/></Field>
-        <Field label="مدت هر نوبت (دقیقه)"><input name="duration" inputMode="numeric" defaultValue="۳۰" required/></Field><Field label="نوع مراجعه"><Select name="type" options={visitTypes}/></Field>
+        <Field label="آغاز ویزیت"><input name="start" type="time" defaultValue="15:00" required/></Field><Field label="پایان ویزیت"><input name="end" type="time" defaultValue="21:00" required/></Field>
+        <Field label="مدت هر نوبت (دقیقه)"><input name="duration" inputMode="numeric" defaultValue="۴۵" required/></Field><Field label="نوع مراجعه"><Select name="type" options={visitTypes}/></Field>
         <Field label="شروع استراحت (اختیاری)"><input name="break_start" type="time"/></Field><Field label="پایان استراحت (اختیاری)"><input name="break_end" type="time"/></Field>
       </div></ActionForm>}
     </Panel>
