@@ -83,10 +83,3 @@ export function AuthLayout() {
 export function PrintLayout({ title, children }: { title: string; children: ReactNode }) {
   return <section className="print-document" aria-label={title}><header className="print-title"><Brand/><h2>{title}</h2></header>{children}</section>
 }
-<<<<<<< HEAD
-export function Landing() {
-  return <div className="landing"><Brand/><h1>{clinic}</h1><p>از پنل بیمار نوبت رزرو کنید و نسخه‌های خود را ببینید.</p>
-    <div className="actions"><Link className="btn" to="/login">ورود بیمار <ArrowDownLeft size={17}/></Link></div></div>
-}
-=======
->>>>>>> c696901 (feat: add landing page frontend)
