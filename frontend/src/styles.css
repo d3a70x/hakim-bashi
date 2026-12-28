@@ -216,8 +216,6 @@ dialog .booking-summary { position: static; }
 .print-title { display: flex; justify-content: space-between; gap: .6rem; align-items: center; }
 .med-instructions { display: grid; gap: .2rem; white-space: pre-wrap; min-width: 8.5rem; }
 .print-only { display: none; }
-.public-layout { min-height: 100dvh; display: grid; place-items: center; padding: 1rem; background: radial-gradient(ellipse at 20% 20%, #edf1e8, #f8f8f0 62%); }
-.landing { display: grid; justify-items: center; gap: 1.1rem; text-align: center; padding: clamp(1.2rem, 5vw, 4rem); background: white; border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); }
 .auth-layout { min-height: 100dvh; display: grid; grid-template-columns: minmax(270px, 5fr) minmax(0, 7fr); }
 .auth-aside { position: sticky; top: 0; height: 100dvh; padding: clamp(1.15rem, 5vw, 4rem); color: #fcfcf1; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; isolation: isolate; background: radial-gradient(ellipse at 12% 0, #567361 0%, #3b5747 40%, #253d30 85%); }
 .auth-aside-copy { margin-block-end: 11vh; }

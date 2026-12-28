@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import '@fontsource-variable/vazirmatn'
 import './styles.css'
-import { AdminLayout, AuthLayout, Landing, PatientLayout, PublicLayout } from './components/layout'
+import { AdminLayout, AuthLayout, PatientLayout } from './components/layout'
 import { Guard, SessionProvider } from './components/session'
 import { Page, Pending } from './components/ui'
 import { ApiError } from './lib/api'
@@ -12,6 +12,7 @@ import { ApiError } from './lib/api'
 function page<Module, Props>(load: () => Promise<Module>, select: (module: Module) => ComponentType<Props>) {
   return lazy(async () => ({ default: select(await load()) }))
 }
+const Landing = page(() => import('./pages/landing'), (module) => module.Landing)
 const auth = () => import('./pages/auth')
 const admin = () => import('./pages/admin')
 const records = () => import('./pages/patients')
@@ -42,7 +43,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 function App() {
   return <Boundary><Suspense fallback={<Pending/>}><Routes>
-    <Route element={<PublicLayout/>}><Route index element={<Landing/>}/></Route>
+    <Route index element={<Landing/>}/>
     <Route element={<AuthLayout/>}>
       <Route path="login" element={<Login/>}/><Route path="admin/login" element={<Login admin/>}/>
       <Route path="register" element={<Register/>}/><Route path="registration-status" element={<RegistrationStatus/>}/>

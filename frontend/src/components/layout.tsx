@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowDownLeft, CalendarDays, ChevronLast, ClipboardPlus, FileText, HeartPulse, House, Leaf, LogOut, Menu, Package, PanelTop, Settings, Stethoscope, UserRound, Users, Wallet } from 'lucide-react'
+import { CalendarDays, ChevronLast, ClipboardPlus, FileText, HeartPulse, House, Leaf, LogOut, Menu, Package, PanelTop, Settings, Stethoscope, UserRound, Users, Wallet } from 'lucide-react'
 import { session } from '../lib/api'
 import { date, label, today } from '../lib/format'
 import { useIdentity } from './session'
@@ -72,7 +72,6 @@ export function PatientLayout() {
     <nav className="patient-nav bottom-nav" aria-label="منوی بیمار">{patientNav.map(({ title, to, icon: Icon }) => <NavLink key={to} to={to} className={({ isActive }) => isActive || (to.endsWith('/book') && pathname === '/patient/appointments') ? 'active' : ''}><Icon size={21}/>{title}</NavLink>)}</nav>
   </div>
 }
-export function PublicLayout() { return <main className="public-layout"><Outlet/></main> }
 export function AuthLayout() {
   return <div className="auth-layout">
     <aside className="auth-aside"><div className="auth-decoration" aria-hidden="true"><Leaf strokeWidth={0.45}/></div>
@@ -84,7 +83,10 @@ export function AuthLayout() {
 export function PrintLayout({ title, children }: { title: string; children: ReactNode }) {
   return <section className="print-document" aria-label={title}><header className="print-title"><Brand/><h2>{title}</h2></header>{children}</section>
 }
+<<<<<<< HEAD
 export function Landing() {
   return <div className="landing"><Brand/><h1>{clinic}</h1><p>از پنل بیمار نوبت رزرو کنید و نسخه‌های خود را ببینید.</p>
     <div className="actions"><Link className="btn" to="/login">ورود بیمار <ArrowDownLeft size={17}/></Link></div></div>
 }
+=======
+>>>>>>> c696901 (feat: add landing page frontend)
