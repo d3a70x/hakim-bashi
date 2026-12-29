@@ -123,14 +123,14 @@ export function Pagination({ offset, size, last, onChange }: { offset: number; s
   return <div className="pagination"><button className="btn small secondary" disabled={!offset} onClick={() => onChange(Math.max(offset - size, 0))}><ChevronRight size={16}/> قبلی</button>
     <span>صفحهٔ {number(Math.floor(offset / size) + 1)}</span><button className="btn small secondary" disabled={last} onClick={() => onChange(offset + size)}>بعدی <ChevronLeft size={16}/></button></div>
 }
-export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Dialog({ title, close, children, className }: { title: string; close: () => void; children: ReactNode; className?: string }) {
   const node = useRef<HTMLDialogElement>(null)
   useEffect(() => { node.current?.showModal() }, [])
-  return <dialog ref={node} aria-label={title} onCancel={(event) => { event.preventDefault(); close() }}>
+  return <dialog ref={node} className={className} aria-label={title} onCancel={(event) => { event.preventDefault(); close() }}>
     <header className="panel-heading"><h2>{title}</h2><button className="icon-btn" type="button" aria-label="بستن" onClick={close}><X size={20}/></button></header>{children}</dialog>
 }
-export function ActionForm({ run, children, button = 'ذخیره', success, onSuccess, warnUnsaved = false, disabled = false, extraAction }: {
-  run: (values: FormData) => Promise<unknown>; children?: ReactNode; button?: string; success?: string; onSuccess?: (value: unknown) => void; warnUnsaved?: boolean; disabled?: boolean; extraAction?: { label: string; value: string }
+export function ActionForm({ run, children, button = 'ذخیره', success, onSuccess, warnUnsaved = false, disabled = false, destructive = false, extraAction }: {
+  run: (values: FormData) => Promise<unknown>; children?: ReactNode; button?: string; success?: string; onSuccess?: (value: unknown) => void; warnUnsaved?: boolean; disabled?: boolean; destructive?: boolean; extraAction?: { label: string; value: string }
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -155,7 +155,7 @@ export function ActionForm({ run, children, button = 'ذخیره', success, onSu
     <fieldset disabled={busy} className="fields">{children}</fieldset>
     {error !== null && <ErrorState error={error}/>}
     {saved && success && <div className="notice good toast" role="status">{success}</div>}
-    <div className="actions"><button type="submit" className="btn" disabled={busy || disabled}>{busy && <LoaderCircle size={16} className="spin"/>}{button}</button>{extraAction && <button type="submit" className="btn secondary" name="next" value={extraAction.value} disabled={busy || disabled}>{extraAction.label}</button>}</div>
+    <div className="actions"><button type="submit" className={destructive ? 'btn danger' : 'btn'} disabled={busy || disabled}>{busy && <LoaderCircle size={16} className="spin"/>}{button}</button>{extraAction && <button type="submit" className="btn secondary" name="next" value={extraAction.value} disabled={busy || disabled}>{extraAction.label}</button>}</div>
   </form>
 }
 export function useUnsaved(active: boolean) {

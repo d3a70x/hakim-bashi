@@ -9,7 +9,7 @@ from typing import Any
 
 from app.core.exceptions import AuthorizationError, BusinessRuleError, ConflictError, NotFoundError
 from app.modules.auth.models import Role, UserRecord
-from app.modules.billing.models import PaymentKind, PaymentStatus
+from app.modules.billing.models import Invoice, PaymentKind, PaymentStatus
 from app.modules.billing.money import invoice_total, payment_status
 from app.modules.billing.ports import InventoryDispensing
 from app.modules.billing.repository import BillingRepository
@@ -35,6 +35,8 @@ class BillingService:
             prescription = await self.repository.prescription(prescription_id, lock=True)
             if prescription is None or prescription.status != PrescriptionStatus.FINALIZED:
                 raise NotFoundError("Finalized prescription not found.")
+            if actor.role == Role.DOCTOR and prescription.examination.doctor_id != actor.id:
+                raise AuthorizationError("You do not have access to this invoice.")
             if await self.repository.invoice_for_prescription(prescription_id):
                 raise ConflictError("An invoice already exists for this prescription.")
             subtotal = sum(
@@ -45,6 +47,9 @@ class BillingService:
                 {
                     "invoice_number": f"IN-{datetime.now(UTC):%y%m}-{token_hex(4).upper()}",
                     "patient_id": prescription.patient_id,
+                    "patient_name": f"{prescription.patient.first_name} {prescription.patient.last_name}",
+                    "patient_record_number": prescription.patient.record_number,
+                    "doctor_id": prescription.examination.doctor_id,
                     "examination_id": prescription.examination_id,
                     "prescription_id": prescription.id,
                     "consultation_fee": Decimal(consultation_fee),
@@ -73,6 +78,7 @@ class BillingService:
             invoice = await self.repository.invoice(invoice_id, lock=True)
             if invoice is None:
                 raise NotFoundError("Invoice not found.")
+            self._check_doctor(invoice, actor)
             if invoice.status in {PaymentStatus.CANCELLED, PaymentStatus.REFUNDED}:
                 raise ConflictError("This invoice cannot accept a payment.")
             existing = await self.repository.existing_payment(str(values["idempotency_key"]))
@@ -116,6 +122,7 @@ class BillingService:
             invoice = await self.repository.invoice(invoice_id, lock=True)
             if invoice is None:
                 raise NotFoundError("Invoice not found.")
+            self._check_doctor(invoice, actor)
             if invoice.dispensed_at is not None:
                 raise ConflictError("A dispensed invoice cannot be refunded from this endpoint.")
             existing = await self.repository.existing_payment(idempotency_key)
@@ -153,6 +160,7 @@ class BillingService:
             invoice = await self.repository.invoice(invoice_id, lock=True)
             if invoice is None:
                 raise NotFoundError("Invoice not found.")
+            self._check_doctor(invoice, actor)
             if invoice.status == PaymentStatus.CANCELLED:
                 raise ConflictError("Cancelled invoices cannot be dispensed.")
             if invoice.dispensed_at is not None:
@@ -180,22 +188,19 @@ class BillingService:
             record = await MedicalRecord.get_or_none(account_id=actor.id)
             if record is None or record.id != invoice.patient_id:
                 raise AuthorizationError("You do not have access to this invoice.")
-        elif (
-            actor.role == Role.DOCTOR
-            and invoice.examination is not None
-            and invoice.examination.doctor_id != actor.id
-        ):
-            raise AuthorizationError("You do not have access to this invoice.")
+        self._check_doctor(invoice, actor)
         return invoice
+
+    @staticmethod
+    def _check_doctor(invoice: Invoice, actor: UserRecord) -> None:
+        if actor.role == Role.DOCTOR and invoice.doctor_id != actor.id:
+            raise AuthorizationError("You do not have access to this invoice.")
 
     async def list_invoices(self, actor: UserRecord, status, limit: int, offset: int):
         patient_id = None
         if actor.role == Role.PATIENT:
             record = await MedicalRecord.get_or_none(account_id=actor.id)
             patient_id = record.id if record else -1
-        elif actor.role == Role.DOCTOR:
-            # Doctor invoice lists are constrained to their examinations in the API service.
-            patient_id = None
         doctor_id = actor.id if actor.role == Role.DOCTOR else None
         return await self.repository.list_invoices(patient_id, doctor_id, status, limit, offset)
 
@@ -204,6 +209,7 @@ class BillingService:
             invoice = await self.repository.invoice(invoice_id, lock=True)
             if invoice is None:
                 raise NotFoundError("Invoice not found.")
+            self._check_doctor(invoice, actor)
             if invoice.status != PaymentStatus.UNPAID or invoice.dispensed_at:
                 raise ConflictError("Only unpaid, undispensed invoices can be cancelled.")
             invoice.status = PaymentStatus.CANCELLED

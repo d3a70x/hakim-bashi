@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUpLeft, LayoutGrid, Leaf, Plus, ShoppingBag } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { ArrowDown, ArrowLeft, ArrowUpLeft, LayoutGrid, Leaf, Minus, Plus, ShoppingBag } from 'lucide-react'
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router-dom'
 import { Brand } from '../components/layout'
 import { Dialog, SearchBox } from '../components/ui'
@@ -32,6 +32,28 @@ type Cart = {
   total: number
   changeQuantity: (id: string, change: number | 'remove') => void
   clearCart: () => void
+}
+
+function ProductDescription({ description }: { description: string }) {
+  const [expanded, setExpanded] = useState(false)
+  const [overflows, setOverflows] = useState(false)
+  const paragraph = useRef<HTMLParagraphElement>(null)
+  const id = useId()
+  useEffect(() => {
+    const element = paragraph.current
+    if (!element || expanded) return
+    const measure = () => setOverflows(element.scrollHeight > element.clientHeight + 1)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [description, expanded])
+  return <>
+    <p ref={paragraph} id={id} className={`shop-detail-description${expanded ? '' : ' collapsed'}`} dir="auto">{description}</p>
+    {overflows && <button type="button" className="shop-description-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+      {expanded ? 'کمتر' : 'بیشتر…'}
+    </button>}
+  </>
 }
 
 const cartKey = 'hakim-shop-cart'
@@ -147,8 +169,36 @@ function searchKey(value: string) {
   return value.trim().replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c]+/g, '')
 }
 
+function ShopProductQuantity({ product }: { product: Product }) {
+  const { lines, changeQuantity } = useShopCart()
+  const increase = useRef<HTMLButtonElement>(null)
+  const quantity = lines.find((line) => line.product.id === product.id)?.quantity ?? 0
+  const canIncrease = quantity < Math.min(product.stock, 1000)
+  return <div
+    className={quantity ? 'shop-add shop-quantity shop-product-quantity' : 'shop-add'}
+    role={quantity ? 'group' : undefined}
+    aria-label={quantity ? `تعداد ${product.name} در سبد خرید` : undefined}
+  >
+    <button type="button" ref={increase} className={quantity ? undefined : 'btn wide'}
+      aria-disabled={quantity && !canIncrease ? true : undefined}
+      disabled={!product.stock}
+      aria-label={quantity ? `افزایش تعداد ${product.name}` : product.stock ? `افزودن ${product.name} به سبد` : `${product.name} ناموجود`}
+      onClick={() => { if (canIncrease) changeQuantity(product.id, 1) }}>
+      <Plus size={16} aria-hidden="true"/>
+      {quantity === 0 && (product.stock ? 'افزودن به سبد' : 'ناموجود')}
+    </button>
+    {quantity > 0 && <>
+      <span>{number(quantity)}</span>
+      <button type="button" aria-label={`کاهش تعداد ${product.name}`} onClick={() => {
+        if (quantity === 1) increase.current?.focus()
+        changeQuantity(product.id, -1)
+      }}><Minus size={16} aria-hidden="true"/></button>
+    </>}
+  </div>
+}
+
 export function Shop() {
-  const { changeQuantity, lines, categories, products } = useOutletContext<Cart & { categories: Category[]; products: Product[] }>()
+  const { categories, products } = useOutletContext<Cart & { categories: Category[]; products: Product[] }>()
   const [category, selectCategory] = useState<number | 'all'>('all')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('catalog')
@@ -201,9 +251,8 @@ export function Shop() {
 
         <p className="shop-count" role="status">{number(visible.length)} محصول</p>
         {visible.length ? <div className="shop-grid">
-          {visible.map((product) => {
-            const quantity = lines.find((line) => line.product.id === product.id)?.quantity ?? 0
-            return <article className="shop-card" key={product.id}>
+          {visible.map((product) => (
+            <article className="shop-card" key={product.id}>
               <img src={product.image} alt="" width={506} height={506} loading="lazy"/>
               <div className="shop-card-copy">
                 <div className="shop-card-meta"><span>{categories.find((item) => item.id === product.category)?.name}</span><span>{product.size}</span></div>
@@ -214,31 +263,27 @@ export function Shop() {
                     جزئیات <ArrowLeft size={15} aria-hidden="true"/>
                   </button>
                 </div>
-                <button type="button" className="btn wide shop-add" disabled={quantity >= Math.min(product.stock, 1000)} onClick={() => changeQuantity(product.id, 1)}
-                  aria-label={`افزودن ${product.name} به سبد`}>
-                  <Plus size={16} aria-hidden="true"/> {product.stock ? 'افزودن به سبد' : 'ناموجود'}
-                  {quantity > 0 && <span className="shop-added-count">{number(quantity)}</span>}
-                </button>
+                <ShopProductQuantity product={product}/>
               </div>
             </article>
-          })}
+          ))}
         </div> : <div className="shop-empty">
           <h3>محصولی پیدا نشد</h3>
           <button type="button" className="btn secondary" onClick={() => { selectCategory('all'); setSearch('') }}>پاک کردن فیلترها</button>
         </div>}
       </section>
-    {selected && <Dialog title={selected.name} close={() => setSelected(undefined)}>
-      <div className="shop-detail">
+    {selected && <Dialog title={selected.name} className="shop-detail-dialog" close={() => setSelected(undefined)}>
+      <div className="shop-detail-image">
         <img src={selected.image} alt="" width={506} height={506}/>
-        <div>
-          <p className="shop-card-meta">{categories.find((item) => item.id === selected.category)?.name} · {selected.size}</p>
-          <p>{selected.description}</p>
-          <p className="shop-detail-price"><span>قیمت محصول</span><strong className="shop-price">{toman(selected.price)}</strong></p>
-          <button type="button" className="btn shop-add" disabled={(lines.find((line) => line.product.id === selected.id)?.quantity ?? 0) >= Math.min(selected.stock, 1000)} onClick={() => { changeQuantity(selected.id, 1); setSelected(undefined) }}>
-            <Plus size={16} aria-hidden="true"/> افزودن به سبد
-          </button>
-        </div>
       </div>
+      <div className="shop-detail-scroll" key={selected.id} tabIndex={0} aria-label="محتوای جزئیات محصول">
+        <p className="shop-card-meta">{categories.find((item) => item.id === selected.category)?.name} · {selected.size}</p>
+        <ProductDescription description={selected.description}/>
+      </div>
+      <footer className="shop-detail-footer">
+        <p className="shop-detail-price"><span>قیمت محصول</span><strong className="shop-price">{toman(selected.price)}</strong></p>
+        <ShopProductQuantity product={selected}/>
+      </footer>
     </Dialog>}
   </>
 }

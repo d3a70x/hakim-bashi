@@ -30,6 +30,7 @@ Admin = Annotated[
     UserRecord, Depends(require_roles(Role.SUPER_ADMIN, Role.DOCTOR, Role.RECEPTIONIST))
 ]
 Manager = Annotated[UserRecord, Depends(require_roles(Role.SUPER_ADMIN, Role.RECEPTIONIST))]
+SuperAdmin = Annotated[UserRecord, Depends(require_roles(Role.SUPER_ADMIN))]
 
 
 def patient_response(record: MedicalRecord) -> PatientRecordResponse:
@@ -117,6 +118,30 @@ async def archive_record(
     record_id: PatientID, service: PatientServiceDependency, _: Manager
 ) -> None:
     await service.archive_record(record_id)
+
+
+@router.delete(
+    "/{record_id}/permanent",
+    tags=["Admin Patients"],
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=problem_documentation(401, 403, 404, 409),
+)
+async def delete_record(
+    record_id: PatientID, service: PatientServiceDependency, _: SuperAdmin
+) -> None:
+    await service.delete_record(record_id)
+
+
+@router.delete(
+    "/accounts/{account_id}",
+    tags=["Admin Patient Accounts"],
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=problem_documentation(401, 403, 404),
+)
+async def delete_account(
+    account_id: PatientID, service: PatientServiceDependency, _: SuperAdmin
+) -> None:
+    await service.delete_account(account_id)
 
 
 @router.post(

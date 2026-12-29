@@ -7,7 +7,7 @@ from typing import Any
 
 from app.core.exceptions import AuthorizationError, BusinessRuleError, ConflictError, NotFoundError
 from app.modules.auth.models import AccountStatus, Role, UserRecord
-from app.modules.auth.service import normalize_iranian_mobile
+from app.modules.auth.service import AuthService, normalize_iranian_mobile
 from app.modules.patients.models import MedicalRecord, PatientNotificationPreference
 from app.modules.patients.repository import PatientRepository
 
@@ -16,9 +16,11 @@ class PatientService:
     def __init__(
         self,
         repository: PatientRepository,
+        auth: AuthService,
         transaction: Callable[[], AbstractAsyncContextManager[object]],
     ) -> None:
         self.repository = repository
+        self.auth = auth
         self.transaction = transaction
 
     async def create_record(self, values: dict[str, Any]) -> MedicalRecord:
@@ -54,6 +56,34 @@ class PatientService:
         record.archived_at = datetime.now(UTC)
         await record.save(update_fields=("archived_at", "updated_at"))
 
+    async def delete_account(self, account_id: int) -> None:
+        async with self.transaction():
+            account = await self.repository.account(account_id, lock=True)
+            if account is None:
+                raise NotFoundError("Patient account not found.")
+            record = await self.repository.linked_record_for_account(account_id, lock=True)
+            if record is not None:
+                await record.delete()
+            await self.auth.delete_patient_account(account)
+
+    async def delete_record(self, record_id: int) -> None:
+        async with self.transaction():
+            current = await self.repository.get_any(record_id)
+            if current is None:
+                raise NotFoundError("Patient record not found.")
+            account = None
+            # Keep the account-before-record lock order shared by linking and deletion.
+            if current.account_id is not None:
+                account = await self.repository.account(current.account_id, lock=True)
+            record = await self.repository.get_any(record_id, lock=True)
+            if record is None:
+                raise NotFoundError("Patient record not found.")
+            if record.account_id != current.account_id or (record.account_id and account is None):
+                raise ConflictError("The linked account changed. Reload the record and try again.")
+            await record.delete()
+            if account is not None:
+                await self.auth.delete_patient_account(account)
+
     async def get_record(self, record_id: int, actor: UserRecord) -> MedicalRecord:
         record = (
             await self.repository.get_any(record_id)
@@ -68,8 +98,8 @@ class PatientService:
 
     async def link_account(self, record_id: int, account_id: int) -> MedicalRecord:
         async with self.transaction():
+            user = await self.repository.account(account_id, lock=True)
             record = await self.repository.get(record_id, lock=True)
-            user = await self.repository.user(account_id, lock=True)
             if record is None or user is None:
                 raise NotFoundError("Patient record or account not found.")
             if record.account_id is not None or user.status != AccountStatus.APPROVED:

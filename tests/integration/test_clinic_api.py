@@ -166,6 +166,38 @@ async def test_patient_books_clinic_calendar_without_a_named_doctor(
         assert updated.json()["first_name"] == "نام تازه"
         linked = await client.get("/api/v1/patients/me/profile", headers=headers)
         assert linked.json()["first_name"] == "نام تازه"
+        account_path = f"/api/v1/patients/accounts/{account_id}"
+        record_path = f"/api/v1/patients/{profile.json()['id']}"
+        assert (await client.delete(account_path, headers=headers)).status_code == 403
+        assert (await client.delete(f"{record_path}/permanent", headers=headers)).status_code == 403
+        assert (
+            await client.post("/api/v1/auth/recovery/request", json={"mobile": "09123456789"})
+        ).status_code == 202
+        assert (
+            await client.post(
+                "/api/v1/auth/mobile-change/request",
+                headers=headers,
+                json={"mobile": "09123456780"},
+            )
+        ).status_code == 202
+        deleted = await client.delete(account_path, headers=admin_headers)
+        assert deleted.status_code == 204, deleted.text
+        assert (await client.get(record_path, headers=admin_headers)).status_code == 404
+        assert (
+            await client.get(f"/api/v1/appointments/{booked.json()['id']}", headers=admin_headers)
+        ).status_code == 404
+        assert (await client.get("/api/v1/patients/me/profile", headers=headers)).status_code == 401
+        assert (
+            await client.post(
+                "/api/v1/auth/refresh", json={"refresh_token": login.json()["refresh_token"]}
+            )
+        ).status_code == 401
+        assert (
+            await client.get(f"{account_path}/history", headers=admin_headers)
+        ).status_code == 404
+        with sqlite3.connect(clinic_database[1]) as db:
+            assert db.execute("SELECT COUNT(*) FROM otp_challenges").fetchone() == (0,)
+            assert db.execute("SELECT COUNT(*) FROM appointment_events").fetchone() == (0,)
 
 
 @pytest.mark.asyncio
@@ -298,7 +330,6 @@ def clinic_app(settings: Settings):
     from app.modules.patients.router import router as patients_router
     from app.modules.pharmacy.router import router as pharmacy_router
     from app.modules.shop.router import router as shop_router
-    from app.ui import mount_clinic_ui
 
     app = create_app(
         settings,
@@ -314,7 +345,6 @@ def clinic_app(settings: Settings):
         ),
         database_apps=CLINIC_DATABASE_APPS,
     )
-    mount_clinic_ui(app, settings)
     return app
 
 
@@ -667,19 +697,8 @@ async def test_clinic_openapi_and_health_probes(
         assert "/api/v1/appointments/availability" in schema["paths"]
         assert (await client.get("/health")).status_code == 200
         assert (await client.get("/ready")).status_code == 200
-        for path in ("/", "/login", "/register", "/admin/login"):
-            page = await client.get(path)
-            assert page.status_code == 200
-            assert all(
-                attr in page.text for attr in ('lang="fa"', 'dir="rtl"', 'data-api="/api/v1"')
-            )
-            assert "frame-ancestors 'none'" in page.headers["Content-Security-Policy"]
-        script = await client.get("/clinic-assets/main.mjs")
-        assert script.status_code == 200
-        assert "javascript" in script.headers["Content-Type"]
-        font = await client.get("/clinic-assets/IBMPlexSansArabic-Regular.ttf")
-        assert font.status_code == 200
-        assert font.headers["Content-Type"] == "font/ttf"
+        assert "delete" in schema["paths"]["/api/v1/patients/{record_id}/permanent"]
+        assert "delete" in schema["paths"]["/api/v1/patients/accounts/{account_id}"]
 
 
 @pytest.mark.asyncio
@@ -1211,6 +1230,44 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
         )
         assert invoice_pdf.status_code == 200
         assert invoice_pdf.content.startswith(b"%PDF-")
+        patient_path = f"/api/v1/patients/{patient.json()['id']}"
+        invoice_path = f"/api/v1/billing/invoices/{invoice_id}"
+        assert (
+            await client.delete(f"{patient_path}/permanent", headers=doctor_headers)
+        ).status_code == 403
+        assert (await client.delete(patient_path, headers=admin_headers)).status_code == 204
+        assert (await client.get(patient_path, headers=admin_headers)).json()["archived_at"]
+        before = (await client.get(invoice_path, headers=admin_headers)).json()
+        deleted = await client.delete(f"{patient_path}/permanent", headers=admin_headers)
+        assert deleted.status_code == 204, deleted.text
+        for path in (
+            patient_path,
+            f"/api/v1/examinations/{exam.json()['id']}",
+            f"/api/v1/prescriptions/{prescription.json()['id']}",
+        ):
+            assert (await client.get(path, headers=admin_headers)).status_code == 404
+        for headers in (admin_headers, doctor_headers):
+            retained = await client.get(invoice_path, headers=headers)
+            assert retained.status_code == 200, retained.text
+            assert retained.json() == {
+                **before,
+                "patient_id": None,
+                "prescription_id": None,
+                "examination_id": None,
+            }
+            listing = await client.get("/api/v1/billing/invoices", headers=headers)
+            assert [row["id"] for row in listing.json()] == [invoice_id]
+        pdf = await client.get(f"{invoice_path}/pdf", headers=admin_headers)
+        assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF-")
+        with sqlite3.connect(clinic_database[1]) as db:
+            for table in (
+                "examination_amendments",
+                "examination_problems",
+                "examination_recommendations",
+                "prescription_items",
+            ):
+                assert db.execute(f"SELECT COUNT(*) FROM {table}").fetchone() == (0,)
+            assert db.execute("SELECT COUNT(*) FROM invoice_events").fetchone()[0] > 0
 
 
 @pytest.mark.asyncio

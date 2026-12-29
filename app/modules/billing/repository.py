@@ -27,11 +27,7 @@ class BillingRepository:
         return await InvoiceItem.create(**values)
 
     async def invoice(self, invoice_id: int, *, lock: bool = False):
-        query = (
-            Invoice.filter(id=invoice_id)
-            .select_related("patient", "examination", "prescription")
-            .prefetch_related("items", "payments")
-        )
+        query = Invoice.filter(id=invoice_id).prefetch_related("items", "payments")
         if lock:
             return await query.select_for_update(of=(Invoice._meta.db_table,)).first()
         return await query.first()
@@ -39,11 +35,11 @@ class BillingRepository:
     async def list_invoices(
         self, patient_id: int | None, doctor_id: int | None, status, limit: int, offset: int
     ):
-        query = Invoice.all().select_related("patient").prefetch_related("items", "payments")
+        query = Invoice.all().prefetch_related("items", "payments")
         if patient_id is not None:
             query = query.filter(patient_id=patient_id)
         if doctor_id is not None:
-            query = query.filter(examination__doctor_id=doctor_id)
+            query = query.filter(doctor_id=doctor_id)
         if status is not None:
             query = query.filter(status=status)
         count = await query.count()

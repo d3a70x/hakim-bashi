@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowUpLeft, CalendarDays, ChevronDown, FileText, ShoppingBag, Sprout, UserRound } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUpLeft, CalendarDays, ChevronDown, ShoppingBag, Sprout, UserRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Brand } from '../components/layout'
 import { useIdentity } from '../components/session'
@@ -14,7 +14,6 @@ const steps = [
 const questions = [
   { question: 'برای رزرو مشاوره باید حساب داشته باشم؟', answer: 'بله. برای رزرو اینترنتی ابتدا ثبت‌نام کنید و پس از تأیید درخواست، با شمارهٔ همراهتان وارد حساب شوید.' },
   { question: 'می‌توانم زمان مشاوره‌ام را تغییر دهم؟', answer: 'از بخش «مشاوره‌های من» می‌توانید در مهلت تعیین‌شده، مشاوره خود را جابه‌جا یا لغو کنید.' },
-  { question: 'نسخهٔ مشاوره را از کجا ببینم؟', answer: 'بعد از نهایی شدن نسخه، آن را در بخش «نسخه‌های من» ببینید یا فایل PDF آن را دانلود کنید.' },
 ]
 
 export function Landing() {
@@ -34,7 +33,10 @@ export function Landing() {
           <a href="#clinic-guide">راهنمای مشاوره</a>
           <a href="#clinic-faq">پرسش‌های متداول</a>
         </nav>
-        <Link className="clinic-entry" to={portal}><UserRound size={17} aria-hidden="true"/>{patient ? 'پنل من' : 'ورود'}</Link>
+        <div className="clinic-header-actions">
+          <Link className="clinic-entry clinic-mobile-shop" to="/shop"><ShoppingBag size={17} aria-hidden="true"/>فروشگاه</Link>
+          <Link className="clinic-entry" to={portal}><UserRound size={17} aria-hidden="true"/>{patient ? 'پنل من' : 'ورود'}</Link>
+        </div>
       </div>
     </header>
 
@@ -43,7 +45,7 @@ export function Landing() {
         <div className="clinic-hero-copy">
           <Sprout className="clinic-hero-mark" size={40} strokeWidth={1.2} aria-hidden="true"/>
           <h1><span>حکیم‌باشی</span></h1>
-          <p>مشاوره حضوری یا تلفنی رزرو کنید و پس از مشاوره به سوابق و نسخه‌هایتان دسترسی داشته باشید.</p>
+          <p>مشاوره حضوری یا تلفنی رزرو کنید و پس از مشاوره به سوابق دسترسی داشته باشید.</p>
           <div className="clinic-hero-actions">
             <Link className="clinic-cta clinic-cta-light" to={booking}><CalendarDays size={19} aria-hidden="true"/> رزرو مشاوره <ArrowUpLeft size={17} aria-hidden="true"/></Link>
             <a className="clinic-guide-link" href="#clinic-guide">راهنمای رزرو <ArrowDown size={16} aria-hidden="true"/></a>
@@ -58,7 +60,6 @@ export function Landing() {
           {[
             { to: booking, icon: CalendarDays, title: 'رزرو مشاوره', detail: 'انتخاب زمان مراجعه از تقویم' },
             { to: '/patient/visits', icon: UserRound, title: 'سوابق مشاوره', detail: 'مرور مراجعات و توصیه‌ها' },
-            { to: '/patient/prescriptions', icon: FileText, title: 'نسخه‌های من', detail: 'مشاهده و دانلود نسخه‌های نهایی' },
           ].map(({ to, icon: Icon, title, detail }) => <Link className="clinic-service" to={to} key={to}>
             <span className="clinic-service-icon"><Icon size={22} strokeWidth={1.65} aria-hidden="true"/></span>
             <span><strong>{title}</strong><small>{detail}</small></span>

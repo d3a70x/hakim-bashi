@@ -4,6 +4,7 @@ import { FilePlus2, Plus, UserRound } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, result, type Schema } from '../lib/api'
 import { date, label, mobile, number, patientSearch } from '../lib/format'
+import { PatientDeletion } from '../components/patient-deletion'
 import { useIdentity } from '../components/session'
 import { ActionForm, Badge, DateField, dateValue, Dialog, Empty, Field, int, Load, optional, Page, Pagination, Panel, SearchBox, Select, str, Table, useDebounce } from '../components/ui'
 
@@ -11,6 +12,9 @@ const size = 20
 const nameOf = (item: { first_name: string; last_name: string }) => `${item.first_name} ${item.last_name}`
 const patientId = (id: number) => ({ params: { path: { record_id: id } } })
 export function Records() {
+  const canDelete = useIdentity()?.role === 'SUPER_ADMIN'
+  const [deleting, setDeleting] = useState<Schema<'PatientRecordResponse'>>()
+  const [deleted, setDeleted] = useState(false)
   const [search, setSearch] = useState('')
   const [offset, setOffset] = useState(0)
   const [archived, setArchived] = useState(false)
@@ -19,13 +23,22 @@ export function Records() {
   const query = useQuery({ queryKey: ['records', delayed, offset, archived], queryFn: ({ signal }) =>
     result(api.GET('/api/v1/patients', { signal, params: { query: { search: delayed ? patientSearch(delayed) : undefined, offset, limit: size, archived } } })) })
   return <Page title="لیست بیماران" summary="پرونده‌های پزشکی مطب" actions={<Link className="btn" to="/admin/patients/new"><Plus size={18}/> تشکیل پرونده</Link>}>
+    {deleted && <p className="notice good" role="status">پرونده و اطلاعات مرتبط به‌صورت دائمی حذف شد.</p>}
     <Panel><div className="actions filters"><SearchBox value={search} onChange={(value) => { setSearch(value); setOffset(0) }} placeholder="نام، تلفن همراه یا شماره پرونده"/>
       <Field label="وضعیت پرونده"><Select value={archived ? 'archived' : 'active'} options={[{ value: 'active', title: 'فعال' }, { value: 'archived', title: 'بایگانی' }]} onChange={(value) => { setArchived(value === 'archived'); setOffset(0) }}/></Field>
       <Field label="مرتب‌سازی این صفحه"><Select value={sort} onChange={setSort} options={[{ value: 'newest', title: 'پیش‌فرض مطب' }, { value: 'name', title: 'نام بیمار' }]}/></Field></div>
-      <Load query={query}>{(data) => <><Table headings={['بیمار', 'شماره پرونده', 'شماره همراه', 'سن', 'تاریخ ثبت', 'پرونده']} rows={(sort === 'name' ? [...data.items].sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'fa')) : data.items).map((row) => ({
-        key: row.id, cells: [<strong>{nameOf(row)}</strong>, <bdi>{row.record_number}</bdi>, <bdi>{row.mobile ?? '—'}</bdi>, row.age == null ? '—' : number(row.age), date(row.created_at), <Link className="text-link" to={`/admin/patients/${row.id}`}>مشاهدهٔ پرونده</Link>],
+      <Load query={query}>{(data) => <><Table headings={['بیمار', 'شماره پرونده', 'شماره همراه', 'سن', 'تاریخ ثبت', 'عملیات']} rows={(sort === 'name' ? [...data.items].sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'fa')) : data.items).map((row) => ({
+        key: row.id, cells: [<strong>{nameOf(row)}</strong>, <bdi>{row.record_number}</bdi>, <bdi>{row.mobile ?? '—'}</bdi>, row.age == null ? '—' : number(row.age), date(row.created_at),
+          <div className="row-actions"><Link className="text-link" to={`/admin/patients/${row.id}`}>مشاهدهٔ پرونده</Link>
+            {canDelete && <button className="text-link danger-text" onClick={() => { setDeleted(false); setDeleting(row) }}>حذف دائمی</button>}
+          </div>],
       }))}/><Pagination offset={offset} size={size} last={offset + size >= data.total} onChange={setOffset}/></>}</Load>
     </Panel>
+    {deleting && <PatientDeletion target={{ kind: 'record', id: deleting.id, name: nameOf(deleting) }}
+      close={() => setDeleting(undefined)} deleted={() => {
+        if (offset > 0 && query.data?.items.length === 1) setOffset(Math.max(0, offset - size))
+        setDeleting(undefined); setDeleted(true)
+      }}/>}
   </Page>
 }
 function RecordFields({ row }: { row?: Schema<'PatientRecordResponse'> }) {

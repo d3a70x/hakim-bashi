@@ -27,6 +27,8 @@ New patient accounts stay `PENDING` until an administrator approves them. Admini
 
 Staff can create and search records with `POST /patients`, `GET /patients?search=...&limit=20&offset=0`, read/update at `/patients/{record_id}`, and archive with `DELETE /patients/{record_id}`. The patient portal uses `/patients/me/profile`, `/patients/me/preferences`, `/appointments`, `/examinations/me`, and `/prescriptions/me`. Ownership is derived from the signed-in account.
 
+Super administrators can permanently delete a patient account with `DELETE /patients/accounts/{account_id}` or a medical record with `DELETE /patients/{record_id}/permanent`. Both operations also delete the explicitly linked account or record, if present, along with clinical records, appointments and sessions. The permanent record endpoint also accepts archived records. Invoice snapshots, items, and payment history remain available through the billing endpoints. Deleted patient, examination, and prescription links in an invoice are returned as null.
+
 ## Appointments and schedules
 
 | Method | Path | Purpose |

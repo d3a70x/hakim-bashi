@@ -4,6 +4,7 @@ import { ArrowDownLeft, CalendarDays, ClipboardPlus, Clock3, Package, UserRound,
 import { Link, useLocation } from 'react-router-dom'
 import { api, result, type Schema } from '../lib/api'
 import { addDays, date, label, mobile, number, time, today, toman, patientSearch } from '../lib/format'
+import { PatientDeletion } from '../components/patient-deletion'
 import { useIdentity } from '../components/session'
 import { ActionForm, Badge, Dialog, Empty, Field, int, Load, MoneyInput, optional, Page, Pagination, Panel, SearchBox, Select, str, Table, useDebounce } from '../components/ui'
 
@@ -44,6 +45,9 @@ type AccountStatus = Schema<'AccountStatus'>
 type AccountAction = 'approve' | 'reject' | 'suspend' | 'reactivate'
 const accountAction = { approve: 'تأیید عضویت', reject: 'رد درخواست', suspend: 'مسدودسازی', reactivate: 'رفع مسدودیت' }
 export function Accounts() {
+  const canDelete = useIdentity()?.role === 'SUPER_ADMIN'
+  const [deleting, setDeleting] = useState<Schema<'AccountResponse'>>()
+  const [deleted, setDeleted] = useState(false)
   const location = useLocation()
   const cache = useQueryClient()
   const [filter, setFilter] = useState<AccountStatus | ''>(location.pathname.endsWith('/pending') ? 'PENDING' : '')
@@ -68,6 +72,7 @@ export function Accounts() {
   function choose(row: Schema<'AccountResponse'>, next: typeof action) { setSelected(row); setAction(next) }
   async function done() { await Promise.all([cache.invalidateQueries({ queryKey: ['accounts'] }), cache.invalidateQueries({ queryKey: ['dashboard'] }), cache.invalidateQueries({ queryKey: ['records'] })]); setSelected(null) }
   return <Page title="مدیریت کاربران" summary="بررسی درخواست‌های عضویت و وضعیت حساب بیماران">
+    {deleted && <p className="notice good" role="status">حساب کاربر و اطلاعات مرتبط به‌صورت دائمی حذف شد.</p>}
     <div className="metric-grid">{accountStatuses.map((status) => <button className="panel metric metric-button" key={status} onClick={() => { setFilter(status); setOffset(0) }}><span className="metric-icon"><Users size={20}/></span><div><p>{label(status)}</p><strong>{count.data ? number(count.data[status] ?? 0) : '—'}</strong></div></button>)}</div>
     <Panel><div className="tabs">{(['', ...accountStatuses] as const).map((value) => <button className={value === filter ? 'active' : ''} key={value} onClick={() => { setFilter(value); setOffset(0) }}>{value ? label(value) : 'همه کاربران'}</button>)}</div>
     <SearchBox value={search} onChange={(value) => { setSearch(value); setOffset(0) }} placeholder="نام یا شماره همراه"/>
@@ -80,8 +85,14 @@ export function Accounts() {
           {['SUSPENDED', 'REJECTED'].includes(row.status) && <button className="text-link" onClick={() => choose(row, 'reactivate')}>رفع مسدودیت</button>}
           {row.record_id && <Link className="text-link" to={`/admin/patients/${row.record_id}`}>ویرایش پرونده</Link>}
           <button className="text-link" onClick={() => choose(row, 'history')}>تاریخچه</button>
+          {canDelete && <button className="text-link danger-text" onClick={() => { setDeleted(false); setDeleting(row) }}>حذف دائمی</button>}
         </div>],
     }))}/><Pagination offset={offset} size={20} last={items.length < 20} onChange={setOffset}/></>}</Load></Panel>
+    {deleting && <PatientDeletion target={{ kind: 'account', id: deleting.id, name: `${deleting.first_name} ${deleting.last_name}` }}
+      close={() => setDeleting(undefined)} deleted={() => {
+        if (offset > 0 && list.data?.length === 1) setOffset(Math.max(0, offset - 20))
+        setDeleting(undefined); setDeleted(true)
+      }}/>}
     {selected && action && <Dialog title={action === 'profile' ? 'ویرایش مشخصات کاربر' : action === 'history' ? 'تاریخچهٔ وضعیت' : action === 'link' ? 'اتصال به پرونده' : accountAction[action]} close={() => setSelected(null)}>
       <p>{selected.first_name} {selected.last_name}</p>
       {action === 'profile' ? <ActionForm button="ذخیرهٔ مشخصات" run={async (form) => {

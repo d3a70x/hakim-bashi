@@ -106,7 +106,7 @@ export function InvoiceDetail({ patient = false }: { patient?: boolean }) {
   return <Page title="جزئیات صورتحساب"><Load query={invoice}>{(row) => <>
     <Panel><DocumentActions id={id} document="invoice"/><PrintLayout title="صورتحساب داروخانه">
       <dl className="details"><div><dt>شماره صورتحساب</dt><dd><bdi>{row.invoice_number}</bdi></dd></div><div><dt>تاریخ</dt><dd>{date(row.created_at)}</dd></div>
-        {record.data && <div><dt>بیمار</dt><dd><Link to={`/admin/patients/${record.data.id}`}>{record.data.first_name} {record.data.last_name}</Link></dd></div>}
+        <div><dt>بیمار</dt><dd>{record.data ? <Link to={`/admin/patients/${record.data.id}`}>{row.patient_name}</Link> : row.patient_name}</dd></div>
         <div><dt>شناسهٔ نسخه</dt><dd>{row.prescription_id === null ? '—' : patient ? number(row.prescription_id) : <Link to={`/admin/prescriptions/${row.prescription_id}`}>{number(row.prescription_id)}</Link>}</dd></div>
         <div><dt>وضعیت</dt><dd><Badge value={row.status}/></dd></div></dl>
       <Table headings={['دارو', 'تعداد', 'قیمت واحد', 'روش مصرف', 'جمع']} rows={row.items.map((item) => ({

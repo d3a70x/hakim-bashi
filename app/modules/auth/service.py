@@ -55,6 +55,13 @@ class AuthService:
         self.sms = sms
         self.transaction = transaction
 
+    async def delete_patient_account(self, user: UserRecord) -> None:
+        if user.role != Role.PATIENT:
+            raise BusinessRuleError("Only patient accounts can be deleted here.")
+        await self.repository.delete_patient(
+            user, identifier_digest(user.mobile) if user.mobile else None
+        )
+
     async def register_patient(self, payload: PatientRegistration) -> UserRecord:
         mobile = normalize_iranian_mobile(payload.mobile)
         if payload.password.get_secret_value() != payload.password_confirmation.get_secret_value():

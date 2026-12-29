@@ -28,7 +28,7 @@ class PaymentKind(StrEnum):
 
 class Invoice(Model):
     if TYPE_CHECKING:
-        patient_id: int
+        patient_id: int | None
         examination_id: int | None
         prescription_id: int | None
         created_by_id: int
@@ -37,11 +37,18 @@ class Invoice(Model):
 
     id = fields.IntField(primary_key=True)
     invoice_number = fields.CharField(max_length=24, unique=True)
-    patient = fields.ForeignKeyField("patients.MedicalRecord", related_name="invoices")
-    examination = fields.ForeignKeyField("clinical.Examination", related_name="invoices", null=True)
-    prescription = fields.OneToOneField(
-        "clinical.Prescription", related_name="invoice", null=True, on_delete=fields.RESTRICT
+    patient = fields.ForeignKeyField(
+        "patients.MedicalRecord", related_name="invoices", null=True, on_delete=fields.SET_NULL
     )
+    examination = fields.ForeignKeyField(
+        "clinical.Examination", related_name="invoices", null=True, on_delete=fields.SET_NULL
+    )
+    prescription = fields.OneToOneField(
+        "clinical.Prescription", related_name="invoice", null=True, on_delete=fields.SET_NULL
+    )
+    patient_name = fields.CharField(max_length=201, default="")
+    patient_record_number = fields.CharField(max_length=24, default="")
+    doctor_id = fields.IntField(null=True)
     consultation_fee = fields.DecimalField(max_digits=14, decimal_places=0, default=0)
     medication_subtotal = fields.DecimalField(max_digits=14, decimal_places=0, default=0)
     discount = fields.DecimalField(max_digits=14, decimal_places=0, default=0)

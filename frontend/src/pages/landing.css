@@ -35,6 +35,8 @@
   white-space: nowrap;
 }
 .clinic-entry:hover { background: var(--landing-sage); }
+.clinic-header-actions { display: flex; align-items: center; gap: .5rem; }
+.clinic-mobile-shop { display: none; }
 .clinic-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
@@ -158,6 +160,8 @@
   .clinic-wrap { width: calc(100% - 2rem); }
   .clinic-header-inner { min-height: 4.75rem; }
   .clinic-nav { display: none; }
+  .clinic-mobile-shop { display: inline-flex; }
+  .clinic-header-actions .clinic-entry { gap: .3rem; padding-inline: .55rem; font-size: .9rem; }
   .clinic-hero { grid-template-columns: minmax(0, 1fr); min-height: auto; border-radius: 1rem; }
   .clinic-hero-copy { padding: 1.65rem 1.35rem 1.8rem; }
   .clinic-hero-mark { width: 2rem; height: 2rem; margin-block-end: .65rem; }
@@ -172,4 +176,8 @@
 }
 @media (max-width: 375px) {
   .clinic-hero-actions { column-gap: .85rem; }
+  #landing-top .clinic-header-inner, .clinic-header-actions { gap: .35rem; }
+  #landing-top .clinic-header .brand { gap: .4rem; }
+  #landing-top .clinic-header .brand-icon { width: 2rem; height: 2rem; }
+  #landing-top .clinic-header .brand strong { font-size: 1rem; }
 }

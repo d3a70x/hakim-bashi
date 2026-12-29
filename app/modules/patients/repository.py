@@ -25,8 +25,11 @@ class PatientRepository:
         query = MedicalRecord.filter(id=record_id, archived_at=None)
         return await query.select_for_update().first() if lock else await query.first()
 
-    async def get_any(self, record_id: int) -> MedicalRecord | None:
-        return await MedicalRecord.get_or_none(id=record_id).select_related("account")
+    async def get_any(self, record_id: int, *, lock: bool = False) -> MedicalRecord | None:
+        query = MedicalRecord.filter(id=record_id)
+        if lock:
+            return await query.select_for_update().first()
+        return await query.select_related("account").first()
 
     async def list(
         self, *, search: str | None, archived: bool, limit: int, offset: int
@@ -65,10 +68,6 @@ class PatientRepository:
         if excluding_id is not None:
             query = query.exclude(id=excluding_id)
         return await query.exists()
-
-    async def user(self, account_id: int, *, lock: bool = False) -> UserRecord | None:
-        query = UserRecord.filter(id=account_id, role=Role.PATIENT)
-        return await query.select_for_update().first() if lock else await query.first()
 
     async def link(self, record: MedicalRecord, user: UserRecord) -> None:
         record.account_id = user.id
@@ -121,8 +120,11 @@ class PatientRepository:
             .order_by("created_at")
         )
 
-    async def linked_record_for_account(self, user_id: int) -> MedicalRecord | None:
-        return await MedicalRecord.get_or_none(account_id=user_id)
+    async def linked_record_for_account(
+        self, user_id: int, *, lock: bool = False
+    ) -> MedicalRecord | None:
+        query = MedicalRecord.filter(account_id=user_id)
+        return await query.select_for_update().first() if lock else await query.first()
 
     async def preferences(self, account_id: int) -> PatientNotificationPreference:
         row, _ = await PatientNotificationPreference.get_or_create(account_id=account_id)

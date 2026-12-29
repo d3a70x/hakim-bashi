@@ -44,7 +44,7 @@ def invoice_response(row: Invoice) -> InvoiceResponse:
         id=row.id,
         invoice_number=row.invoice_number,
         patient_id=row.patient_id,
-        patient_name=f"{row.patient.first_name} {row.patient.last_name}",
+        patient_name=row.patient_name,
         examination_id=row.examination_id,
         prescription_id=row.prescription_id,
         consultation_fee=int(row.consultation_fee),
@@ -194,8 +194,8 @@ async def download_invoice_pdf(
         clinic_phone=clinic.phone,
         clinic_address=clinic.address,
         paper_size=clinic.document_paper_size,
-        patient_name=f"{row.patient.first_name} {row.patient.last_name}",
-        record_number=row.patient.record_number,
+        patient_name=row.patient_name,
+        record_number=row.patient_record_number,
         issued_on=row.created_at.date(),
         items=[
             {

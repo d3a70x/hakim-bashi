@@ -50,7 +50,7 @@ class InvoiceResponse(BaseModel):
     patient_name: str
     id: int
     invoice_number: str
-    patient_id: int
+    patient_id: int | None
     examination_id: int | None
     prescription_id: int | None
     consultation_fee: int

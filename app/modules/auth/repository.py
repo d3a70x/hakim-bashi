@@ -7,6 +7,14 @@ from app.modules.auth.models import LoginAttempt, OtpChallenge, RefreshSession, 
 
 
 class AuthRepository:
+    async def delete_patient(self, user: UserRecord, identifier_hash: str | None) -> None:
+        await OtpChallenge.filter(purpose=f"mobile-change-{user.id}").delete()
+        if user.mobile:
+            await OtpChallenge.filter(mobile=user.mobile, purpose="password-recovery").delete()
+        if identifier_hash is not None:
+            await LoginAttempt.filter(identifier_hash=identifier_hash).delete()
+        await user.delete()
+
     async def find_admin(self, username: str) -> UserRecord | None:
         return await UserRecord.get_or_none(
             username=username, role__in=("SUPER_ADMIN", "DOCTOR", "RECEPTIONIST")
