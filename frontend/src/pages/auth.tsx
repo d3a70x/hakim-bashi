@@ -11,9 +11,9 @@ import { useIdentity } from '../components/session'
 import { requestOtp, resendDelay, type SentCode } from '../lib/otp'
 import { OtpVerification } from '../components/otp-verification'
 
-function Password({ name, autoComplete = 'new-password', minLength = 12 }: { name: string; autoComplete?: string; minLength?: number }) {
+function Password({ name, maxLength }: { name: string; maxLength?: number }) {
   const [visible, setVisible] = useState(false)
-  return <span className="date-input"><input aria-label={name === 'password_confirmation' ? 'تکرار رمز عبور' : 'رمز عبور'} name={name} dir="ltr" type={visible ? 'text' : 'password'} required minLength={minLength} maxLength={200} autoComplete={autoComplete}/>
+  return <span className="date-input"><input aria-label={name === 'password_confirmation' ? 'تکرار رمز عبور' : 'رمز عبور'} name={name} dir="ltr" type={visible ? 'text' : 'password'} required maxLength={maxLength} autoComplete="new-password"/>
     <button className="icon-btn" type="button" aria-label={visible ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={19}/> : <Eye size={19}/>}</button></span>
 }
 const staffLogin = z.object({ identifier: z.string().trim().min(1, 'نام کاربری را وارد کنید.').max(80), password: z.string().min(1, 'رمز عبور را وارد کنید.') })
@@ -90,7 +90,7 @@ export function Register() {
         <div className="form-grid"><Field label="نام"><input name="first_name" required maxLength={100} autoComplete="given-name"/></Field><Field label="نام خانوادگی"><input name="last_name" required maxLength={100} autoComplete="family-name"/></Field></div>
         <Field label="شماره تلفن همراه"><input ref={phoneInput} name="mobile" dir="ltr" inputMode="tel" autoComplete="tel" required/></Field>
         <Field label="نام معرف"><input name="referrer_name" maxLength={200}/></Field>
-        <Field label="رمز عبور"><Password name="password" minLength={1}/></Field><Field label="تکرار رمز عبور"><Password name="password_confirmation" minLength={1}/></Field>
+        <Field label="رمز عبور"><Password name="password" maxLength={200}/></Field><Field label="تکرار رمز عبور"><Password name="password_confirmation" maxLength={200}/></Field>
       </div>
       {verify && sent && <OtpVerification sent={sent} resend={() => sendCode(sent.mobile)} changeNumber={() => {
         setVerify(false)

@@ -49,10 +49,10 @@ test('registers with a pasted code and keeps form values when editing the number
   await expect(page).toHaveURL(/\/registration-status$/)
 })
 
-test('recovers the password with the verification panel', async ({ page }) => {
+test('recovers the password with a single character and the verification panel', async ({ page }) => {
   await page.route('**/api/v1/auth/recovery/request', (route) => route.fulfill({ status: 202, json: {} }))
   await page.route('**/api/v1/auth/recovery/complete', async (route) => {
-    expect(route.request().postDataJSON()).toEqual({ mobile, code: '012345', new_password: 'password-for-test' })
+    expect(route.request().postDataJSON()).toEqual({ mobile, code: '012345', new_password: '۱' })
     await route.fulfill({ status: 204 })
   })
   await page.goto('/forgot-password')
@@ -63,7 +63,7 @@ test('recovers the password with the verification panel', async ({ page }) => {
   await expect(page.getByLabel('شماره تلفن همراه')).toHaveValue(mobile)
   await page.getByRole('button', { name: 'دریافت کد تأیید' }).click()
   await page.getByLabel('کد تأیید', { exact: true }).fill('٠١٢٣٤٥')
-  await page.getByLabel('رمز عبور', { exact: true }).fill('password-for-test')
+  await page.getByLabel('رمز عبور', { exact: true }).fill('۱')
   await page.getByRole('button', { name: 'ثبت رمز جدید' }).click()
   await expect(page).toHaveURL(/\/login$/)
 })

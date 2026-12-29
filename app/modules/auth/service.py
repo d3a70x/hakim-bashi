@@ -187,8 +187,7 @@ class AuthService:
 
     async def request_recovery(self, mobile_value: str) -> None:
         mobile = normalize_iranian_mobile(mobile_value)
-        user = await self.repository.find_recovery_account(mobile)
-        if user is None or user.status != AccountStatus.APPROVED or not user.active:
+        if await self.repository.find_recovery_account(mobile) is None:
             return
         await self.request_code(mobile, "password-recovery")
 

@@ -3,7 +3,16 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from app.modules.auth.models import LoginAttempt, OtpChallenge, RefreshSession, UserRecord
+from tortoise.expressions import Q
+
+from app.modules.auth.models import (
+    AccountStatus,
+    LoginAttempt,
+    OtpChallenge,
+    RefreshSession,
+    Role,
+    UserRecord,
+)
 
 
 class AuthRepository:
@@ -26,7 +35,11 @@ class AuthRepository:
         return await UserRecord.get_or_none(mobile=mobile, role="PATIENT")
 
     async def find_recovery_account(self, mobile: str) -> UserRecord | None:
-        return await UserRecord.get_or_none(mobile=mobile, active=True, status="APPROVED")
+        return await UserRecord.get_or_none(
+            Q(status=AccountStatus.APPROVED) | Q(status=AccountStatus.PENDING, role=Role.PATIENT),
+            mobile=mobile,
+            active=True,
+        )
 
     async def create_patient(self, values: dict[str, Any]) -> UserRecord:
         return await UserRecord.create(**values)

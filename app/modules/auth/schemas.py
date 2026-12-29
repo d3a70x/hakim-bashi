@@ -64,7 +64,7 @@ class RecoveryComplete(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mobile: str = Field(min_length=10, max_length=16)
     code: str = Field(min_length=6, max_length=6)
-    new_password: SecretStr = Field(min_length=12, max_length=200)
+    new_password: SecretStr = Field(min_length=1)
 
 
 class MobileChangeRequest(BaseModel):

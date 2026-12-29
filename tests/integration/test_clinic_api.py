@@ -621,8 +621,10 @@ async def test_patient_registration_approval_and_record_ownership(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("pending", [False, True], ids=["approved", "pending"])
 async def test_password_recovery_rate_limit_otp_and_session_revocation(
     clinic_database: tuple[Settings, Path],
+    pending: bool,
 ) -> None:
     from tortoise.transactions import in_transaction
 
@@ -635,14 +637,13 @@ async def test_password_recovery_rate_limit_otp_and_session_revocation(
 
     class CaptureSms:
         def __init__(self) -> None:
-            self.messages: list[str] = []
+            self.codes: list[tuple[str, str]] = []
 
         async def send(self, mobile: str, message: str) -> None:
-            del mobile
-            self.messages.append(message)
+            del mobile, message
 
         async def send_code(self, mobile: str, code: str) -> None:
-            await self.send(mobile, f"Code: {code}")
+            self.codes.append((mobile, code))
 
     sms = CaptureSms()
 
@@ -674,30 +675,37 @@ async def test_password_recovery_rate_limit_otp_and_session_revocation(
         )
         assert registration.status_code == 201, registration.text
         account_id = registration.json()["user"]["id"]
-        approved = await client.post(
-            f"/api/v1/patients/accounts/{account_id}/approve", headers=admin_headers
-        )
-        assert approved.status_code == 200, approved.text
-        old_login = await client.post(
-            "/api/v1/auth/patients/login",
-            json={"mobile": "09130000000", "password": "patient-recovery-password-2026"},
-        )
-        assert old_login.status_code == 200, old_login.text
+        old_token = None
+        if not pending:
+            approved = await client.post(
+                f"/api/v1/patients/accounts/{account_id}/approve", headers=admin_headers
+            )
+            assert approved.status_code == 200, approved.text
+            old_login = await client.post(
+                "/api/v1/auth/patients/login",
+                json={"mobile": "09130000000", "password": "patient-recovery-password-2026"},
+            )
+            assert old_login.status_code == 200, old_login.text
+            old_token = old_login.json()["refresh_token"]
 
+        sms.codes.clear()
         request = await client.post("/api/v1/auth/recovery/request", json={"mobile": "09130000000"})
         assert request.status_code == 202
+        assert len(sms.codes) == 1
+        recipient, code = sms.codes[0]
+        assert recipient == "+989130000000"
         rate_limited = await client.post(
             "/api/v1/auth/recovery/request", json={"mobile": "09130000000"}
         )
         assert rate_limited.status_code == 429
-        code = sms.messages[-1].rsplit(":", maxsplit=1)[-1].strip()
         invalid_code = "000000" if code != "000000" else "999999"
+        new_password = "\u06f1" if pending else "آ" * 201
         invalid = await client.post(
             "/api/v1/auth/recovery/complete",
             json={
                 "mobile": "09130000000",
                 "code": invalid_code,
-                "new_password": "patient-recovered-password-2026",
+                "new_password": new_password,
             },
         )
         assert invalid.status_code == 401
@@ -706,19 +714,24 @@ async def test_password_recovery_rate_limit_otp_and_session_revocation(
             json={
                 "mobile": "09130000000",
                 "code": code,
-                "new_password": "patient-recovered-password-2026",
+                "new_password": new_password,
             },
         )
         assert recovered.status_code == 204, recovered.text
-        invalidated = await client.post(
-            "/api/v1/auth/refresh", json={"refresh_token": old_login.json()["refresh_token"]}
-        )
-        assert invalidated.status_code == 401
+        if old_token is not None:
+            invalidated = await client.post(
+                "/api/v1/auth/refresh", json={"refresh_token": old_token}
+            )
+            assert invalidated.status_code == 401
         new_login = await client.post(
             "/api/v1/auth/patients/login",
-            json={"mobile": "09130000000", "password": "patient-recovered-password-2026"},
+            json={"mobile": "09130000000", "password": new_password},
         )
-        assert new_login.status_code == 200, new_login.text
+        if pending:
+            assert new_login.status_code == 401, new_login.text
+            assert new_login.json()["detail"] == "This account is awaiting approval."
+        else:
+            assert new_login.status_code == 200, new_login.text
 
 
 @pytest.mark.asyncio
