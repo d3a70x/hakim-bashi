@@ -106,6 +106,22 @@
 .clinic-service strong { font-size: 1.03rem; }
 .clinic-service small { color: var(--landing-muted); font-size: .87rem; }
 .clinic-service-arrow { color: #50644d; }
+.clinic-shop-intro {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  background: #f0eadc;
+  border: 1px solid #e6decb;
+  border-radius: 1rem;
+  padding: clamp(1.15rem, 3vw, 2rem);
+  margin-block-end: clamp(2.2rem, 5vw, 3.5rem);
+}
+.clinic-shop-copy { display: flex; align-items: start; gap: .85rem; }
+.clinic-shop-copy > svg { flex: 0 0 auto; margin-block-start: .2rem; color: var(--landing-forest); }
+.clinic-shop-intro h2 { font-size: clamp(1.2rem, 2.5vw, 1.65rem); }
+.clinic-shop-intro p { margin-block-start: .3rem; color: var(--landing-muted); }
 .clinic-guide { padding-block: clamp(2.6rem, 6vw, 5rem); background: var(--landing-sage); }
 .clinic-guide-inner, .clinic-faq {
   display: grid;

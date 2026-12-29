@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowUpLeft, CalendarDays, ChevronDown, FileText, Sprout, UserRound } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUpLeft, CalendarDays, ChevronDown, FileText, ShoppingBag, Sprout, UserRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Brand } from '../components/layout'
 import { useIdentity } from '../components/session'
@@ -30,6 +30,7 @@ export function Landing() {
         <a href="#landing-top" aria-label="حکیم‌باشی، بالای صفحه"><Brand/></a>
         <nav className="clinic-nav" aria-label="راهنمای صفحه">
           <a href="#clinic-services">خدمات آنلاین</a>
+          <Link to="/shop">فروشگاه</Link>
           <a href="#clinic-guide">راهنمای مشاوره</a>
           <a href="#clinic-faq">پرسش‌های متداول</a>
         </nav>
@@ -64,6 +65,17 @@ export function Landing() {
             <ArrowUpLeft className="clinic-service-arrow" size={18} aria-hidden="true"/>
           </Link>)}
         </div>
+      </section>
+
+      <section className="clinic-wrap clinic-shop-intro" aria-labelledby="clinic-shop-title">
+        <div className="clinic-shop-copy">
+          <ShoppingBag size={25} aria-hidden="true"/>
+          <div>
+            <h2 id="clinic-shop-title">فروشگاه حکیم‌باشی</h2>
+            <p>عسل، عرقیات گیاهی و دمنوش‌ها را مرور کنید. مشاهدهٔ محصولات و قیمت‌ها برای همه آزاد است.</p>
+          </div>
+        </div>
+        <Link className="clinic-cta clinic-cta-dark" to="/shop">مشاهدهٔ فروشگاه <ArrowUpLeft size={17} aria-hidden="true"/></Link>
       </section>
 
       <section className="clinic-guide" id="clinic-guide" aria-labelledby="clinic-guide-title">

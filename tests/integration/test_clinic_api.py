@@ -297,6 +297,7 @@ def clinic_app(settings: Settings):
     from app.modules.clinical.router import router as clinical_router
     from app.modules.patients.router import router as patients_router
     from app.modules.pharmacy.router import router as pharmacy_router
+    from app.modules.shop.router import router as shop_router
     from app.ui import mount_clinic_ui
 
     app = create_app(
@@ -307,6 +308,7 @@ def clinic_app(settings: Settings):
             appointments_router,
             clinical_router,
             pharmacy_router,
+            shop_router,
             billing_router,
             admin_router,
         ),

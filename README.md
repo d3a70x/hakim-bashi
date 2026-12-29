@@ -114,7 +114,7 @@ uv run --locked --extra db tortoise -c app.modules.clinic.migration_config.TORTO
 uv run --locked --extra db uvicorn app.main:app --reload
 ```
 
-See [API documentation](API_DOCUMENTATION.md), [database schema](DATABASE_SCHEMA.md), and [deployment guidance](docs/deployment.md).
+See the [store API guide](docs/shop.md), [API documentation](API_DOCUMENTATION.md), [database schema](DATABASE_SCHEMA.md), and [deployment guidance](docs/deployment.md).
 
 ## Stop Docker Compose
 

@@ -24,5 +24,6 @@ CLINIC_DATABASE_APPS: dict[str, DatabaseApp] = {
         "models": ["app.modules.billing.models"],
         "migrations": "app.modules.billing.migrations",
     },
+    "shop": {"models": ["app.modules.shop.models"], "migrations": "app.modules.shop.migrations"},
     "admin": {"models": ["app.modules.admin.models"], "migrations": "app.modules.admin.migrations"},
 }

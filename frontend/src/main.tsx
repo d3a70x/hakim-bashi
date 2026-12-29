@@ -13,6 +13,17 @@ function page<Module, Props>(load: () => Promise<Module>, select: (module: Modul
   return lazy(async () => ({ default: select(await load()) }))
 }
 const Landing = page(() => import('./pages/landing'), (module) => module.Landing)
+const shop = () => import('./pages/shop')
+const shopOrder = () => import('./pages/shop-order')
+const ShopLayout = page(shop, (module) => module.ShopLayout)
+const Shop = page(shop, (module) => module.Shop)
+const ShopCart = page(shopOrder, (module) => module.ShopCart)
+const ShopCheckout = page(shopOrder, (module) => module.ShopCheckout)
+const adminShop = () => import('./pages/admin-shop')
+const ShopProducts = page(adminShop, (module) => module.ShopProducts)
+const ShopCategories = page(adminShop, (module) => module.ShopCategories)
+const ShopOrders = page(adminShop, (module) => module.ShopOrders)
+const ShopOrderDetail = page(adminShop, (module) => module.ShopOrderDetail)
 const auth = () => import('./pages/auth')
 const admin = () => import('./pages/admin')
 const records = () => import('./pages/patients')
@@ -44,6 +55,11 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 function App() {
   return <Boundary><Suspense fallback={<Pending/>}><Routes>
     <Route index element={<Landing/>}/>
+    <Route path="shop" element={<ShopLayout/>}>
+      <Route index element={<Shop/>}/>
+      <Route path="cart" element={<ShopCart/>}/>
+      <Route path="checkout" element={<ShopCheckout/>}/>
+    </Route>
     <Route element={<AuthLayout/>}>
       <Route path="login" element={<Login/>}/><Route path="admin/login" element={<Login admin/>}/>
       <Route path="register" element={<Register/>}/><Route path="registration-status" element={<RegistrationStatus/>}/>
@@ -59,6 +75,10 @@ function App() {
       <Route path="prescriptions/:id" element={only(managers, <Prescription/>)}/>
       <Route path="calendar" element={<AppointmentList/>}/><Route path="schedule" element={only(managers, <Schedule/>)}/>
       <Route path="pharmacy" element={<Pharmacy/>}/><Route path="pharmacy/medications/new" element={only(managers, <MedicationDetail key="new" create/>)}/><Route path="pharmacy/medications/:id" element={<MedicationDetail key="existing"/>}/>
+      <Route path="shop" element={only(managers, <ShopProducts/>)}/>
+      <Route path="shop/categories" element={only(managers, <ShopCategories/>)}/>
+      <Route path="shop/orders" element={only(managers, <ShopOrders/>)}/>
+      <Route path="shop/orders/:id" element={only(managers, <ShopOrderDetail/>)}/>
       <Route path="invoices" element={<Invoices/>}/><Route path="invoices/:id" element={<InvoiceDetail/>}/>
       <Route path="settings" element={only(managers, <ClinicSettings/>)}/><Route path="settings/staff" element={only(['SUPER_ADMIN'], <Staff/>)}/>
       <Route path="settings/temperaments" element={only(managers, <ClinicalSettings key="temperaments"/>)}/>

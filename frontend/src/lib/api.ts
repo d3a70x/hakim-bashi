@@ -27,11 +27,18 @@ const messages: Record<string, string> = {
   'The appointment is inside the clinic rescheduling window.': 'مهلت جابه‌جایی این مشاوره گذشته است.',
   'The invoice must be fully paid before dispensing.': 'پیش از تحویل دارو، صورتحساب را کامل پرداخت کنید.',
   'Payment cannot exceed the remaining invoice balance.': 'مبلغ پرداخت نباید بیشتر از ماندهٔ صورتحساب باشد.',
+  'Shop category already exists.': 'دسته‌بندی با این نام وجود دارد.',
+  'Category contains products.': 'ابتدا محصولات این دسته‌بندی را منتقل یا حذف کنید.',
+  'Stock must remain between zero and one billion.': 'موجودی باید بین صفر و یک میلیارد باشد.',
+  'Product is unavailable or has insufficient stock.': 'یکی از محصولات غیرفعال است یا موجودی کافی ندارد.',
+  'Order is already paid or shipped.': 'پرداخت این سفارش قبلاً ثبت شده است.',
+  'Only paid orders can be shipped.': 'تأیید ارسال فقط برای سفارش پرداخت‌شده امکان‌پذیر است.',
   'A rejection reason is required.': 'دلیل رد درخواست را وارد کنید.',
 }
 const statuses: Record<number, string> = {
   401: 'برای ادامه دوباره وارد شوید.', 403: 'مجوز انجام این کار را ندارید.',
   404: 'اطلاعات درخواستی پیدا نشد.', 409: 'وضعیت اطلاعات تغییر کرده است. صفحه را بررسی و دوباره تلاش کنید.',
+  413: 'حجم تصویر بیش از حد مجاز است.',
   422: 'اطلاعات واردشده را بررسی کنید.', 429: 'لطفاً کمی صبر کنید و دوباره تلاش کنید.',
 }
 export class ApiError extends Error {

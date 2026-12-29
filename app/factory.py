@@ -49,7 +49,7 @@ def create_app(
             allow_origins=settings.cors_origins,
             allow_credentials=settings.cors_allow_credentials,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-            allow_headers=["Content-Type", "Authorization", "X-Request-ID"],
+            allow_headers=["Content-Type", "Authorization", "X-Request-ID", "Idempotency-Key"],
             expose_headers=["X-Request-ID"],
         )
     app.add_middleware(RequestIDMiddleware, logger=runtime.logger, router=app.router)

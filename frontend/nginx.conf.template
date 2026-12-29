@@ -23,6 +23,11 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto $scheme;
+
+        location ^~ ${API_PREFIX}/admin/shop/products {
+            client_max_body_size 3m;
+            proxy_pass http://app:8000;
+        }
     }
 
     location /assets/ {

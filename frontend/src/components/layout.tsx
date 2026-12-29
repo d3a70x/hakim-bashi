@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { CalendarDays, ChevronLast, ClipboardPlus, FileText, HeartPulse, House, Leaf, LogOut, Menu, Package, PanelTop, Settings, Stethoscope, UserRound, Users, Wallet } from 'lucide-react'
+import { CalendarDays, ChevronLast, ClipboardPlus, FileText, HeartPulse, House, Leaf, LogOut, Menu, Package, PanelTop, Settings, ShoppingBag, Stethoscope, UserRound, Users, Wallet } from 'lucide-react'
 import { session } from '../lib/api'
 import { date, label, today } from '../lib/format'
 import { useIdentity } from './session'
@@ -19,6 +19,7 @@ const adminNav = [
   { title: 'برنامه کاری', to: '/admin/schedule', icon: CalendarDays, roles: ['SUPER_ADMIN', 'DOCTOR'] },
   { title: 'معاینه و صدور نسخه', to: '/admin/examinations', icon: Stethoscope, roles: ['SUPER_ADMIN', 'DOCTOR'] },
   { title: 'مدیریت داروخانه', to: '/admin/pharmacy', icon: Package },
+  { title: 'مدیریت فروشگاه', to: '/admin/shop', icon: ShoppingBag, roles: ['SUPER_ADMIN', 'DOCTOR'] },
   { title: 'صورتحساب‌ها', to: '/admin/invoices', icon: Wallet },
   { title: 'تنظیمات', to: '/admin/settings', icon: Settings, roles: ['SUPER_ADMIN', 'DOCTOR'] },
 ]
