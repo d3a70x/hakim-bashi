@@ -8,12 +8,12 @@ import { useIdentity } from '../components/session'
 import { ActionForm, Badge, Dialog, Empty, Field, int, Load, MoneyInput, optional, Page, Pagination, Panel, SearchBox, Select, str, Table, useDebounce } from '../components/ui'
 
 const dashboardMetrics = [
-  ['today_appointments', 'نوبت‌های امروز', CalendarDays],
-  ['upcoming_appointments', 'نوبت‌های آینده', Clock3],
+  ['today_appointments', 'مشاوره‌های امروز', CalendarDays],
+  ['upcoming_appointments', 'مشاوره‌های آینده', Clock3],
   ['total_patients', 'تعداد بیماران', Users],
   ['pending_registrations', 'درخواست‌های عضویت', UserRound],
   ['completed_visits_today', 'مراجعات تکمیل‌شده', ClipboardPlus],
-  ['cancelled_appointments_today', 'نوبت‌های لغوشده', CalendarDays],
+  ['cancelled_appointments_today', 'مشاوره‌های لغوشده', CalendarDays],
   ['low_stock_medications', 'داروهای کم‌موجودی', Package],
   ['payments_received_today', 'دریافتی امروز', Wallet],
 ] as const
@@ -26,17 +26,17 @@ export function AdminDashboard() {
     signal, params: { query: { start: day, end: addDays(day, 8), calendar: 'gregorian', limit: 50 } },
   })) })
   const records = useQuery({ queryKey: ['records', 'dashboard'], queryFn: ({ signal }) => result(api.GET('/api/v1/patients', { signal, params: { query: { limit: 5 } } })) })
-  return <Page title="داشبورد مطب" summary="مرور نوبت‌ها و کارهای امروز" actions={role !== 'DOCTOR' && <Link className="btn" to="/admin/patients/new"><ClipboardPlus size={18}/> تشکیل پرونده</Link>}>
+  return <Page title="داشبورد مطب" summary="مرور مشاوره‌ها و کارهای امروز" actions={role !== 'DOCTOR' && <Link className="btn" to="/admin/patients/new"><ClipboardPlus size={18}/> تشکیل پرونده</Link>}>
     <section className="dashboard-hero"><div><p>{date(day)}</p><h2>مدیریت مطب حکیم باشی</h2><Link to="/admin/calendar" className="btn hero-btn">مشاهدهٔ تقویم <ArrowDownLeft size={17}/></Link></div><CalendarDays className="hero-art" strokeWidth={0.75} aria-hidden="true"/></section>
     {allowed && <Load query={dashboard}>{(data) => <div className="metric-grid">{dashboardMetrics.map(([key, title, Icon]) =>
       <article className="panel metric" key={key}><span className="metric-icon"><Icon size={20}/></span><div><p>{title}</p><strong>{key === 'payments_received_today' ? toman(data[key]) : number(data[key])}</strong>
       {key === 'pending_registrations' && role === 'SUPER_ADMIN' && <Link className="text-link" to="/admin/users/pending">بررسی درخواست‌ها</Link>}</div></article>)}</div>}</Load>}
     <div className="split-layout"><Panel title="برنامهٔ امروز" actions={<Link className="text-link" to="/admin/calendar">تقویم</Link>}><Load query={schedule}>{({ items }) => {
       const current = items.filter((item) => today(new Date(item.starts_at)) === day)
-      return current.length ? <ul className="timeline">{current.map((item) => <li key={item.id}><time>{time(item.starts_at)}</time><div><strong>{item.patient_name}</strong><small>{item.doctor_name} · {label(item.visit_type)}</small></div><Badge value={item.status}/></li>)}</ul> : <Empty text="نوبتی برای امروز ثبت نشده است."/>
+      return current.length ? <ul className="timeline">{current.map((item) => <li key={item.id}><time>{time(item.starts_at)}</time><div><strong>{item.patient_name}</strong><small>{item.doctor_name} · {label(item.visit_type)}</small></div><Badge value={item.status}/></li>)}</ul> : <Empty text="مشاوره‌ای برای امروز ثبت نشده است."/>
     }}</Load></Panel>
     <Panel title="پرونده‌های اخیر"><Load query={records}>{({ items }) => items.length ? <ul className="simple-list">{items.map((item) => <li key={item.id}><Link to={`/admin/patients/${item.id}`}>{item.first_name} {item.last_name}</Link><span>{date(item.created_at)}</span></li>)}</ul> : <Empty/>}</Load></Panel></div>
-    <Panel title="نوبت‌های پیش رو"><Load query={schedule}>{({ items }) => <Table headings={['بیمار', 'پزشک', 'تاریخ', 'ساعت', 'وضعیت']} rows={items.filter((item) => Date.parse(item.starts_at) > Date.now()).slice(0, 10).map((item) => ({ key: item.id, cells: [item.patient_name, item.doctor_name, date(item.starts_at), time(item.starts_at), <Badge value={item.status}/>] }))}/>}</Load></Panel>
+    <Panel title="مشاوره‌های پیش رو"><Load query={schedule}>{({ items }) => <Table headings={['بیمار', 'پزشک', 'تاریخ', 'ساعت', 'وضعیت']} rows={items.filter((item) => Date.parse(item.starts_at) > Date.now()).slice(0, 10).map((item) => ({ key: item.id, cells: [item.patient_name, item.doctor_name, date(item.starts_at), time(item.starts_at), <Badge value={item.status}/>] }))}/>}</Load></Panel>
   </Page>
 }
 const accountStatuses = ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'] as const
@@ -128,14 +128,14 @@ export function ClinicSettings() {
       <Field label="نام مطب"><input name="clinic_name" defaultValue={row.clinic_name} required/></Field>
       <Field label="تلفن مطب"><input name="phone" dir="ltr" defaultValue={row.phone || ''}/></Field>
       <Field label="نشانی"><input name="address" defaultValue={row.address || ''}/></Field>
-      <Field label="مدت نوبت (دقیقه)"><input name="duration" inputMode="numeric" defaultValue={row.appointment_duration_minutes} required/></Field>
+      <Field label="مدت مشاوره (دقیقه)"><input name="duration" inputMode="numeric" defaultValue={row.appointment_duration_minutes} required/></Field>
       <Field label="مهلت لغو (ساعت)"><input name="cancel" inputMode="numeric" defaultValue={row.cancellation_hours} required/></Field>
       <Field label="مهلت جابه‌جایی (ساعت)"><input name="reschedule" inputMode="numeric" defaultValue={row.rescheduling_hours} required/></Field>
-      <Field label="هزینه ویزیت (تومان)"><MoneyInput name="fee" defaultValue={row.consultation_fee} required/></Field>
-      <Field label="یادآوری پیش از نوبت (ساعت)"><input name="reminder" inputMode="numeric" defaultValue={row.sms_reminder_hours} required/></Field>
+      <Field label="هزینه مشاوره (تومان)"><MoneyInput name="fee" defaultValue={row.consultation_fee} required/></Field>
+      <Field label="یادآوری پیش از مشاوره (ساعت)"><input name="reminder" inputMode="numeric" defaultValue={row.sms_reminder_hours} required/></Field>
       <Field label="اندازهٔ چاپ"><Select name="paper" value={row.document_paper_size} options={['A4', 'A5']}/></Field>
       <label className="check"><input name="sms" type="checkbox" defaultChecked={row.sms_enabled}/> ارسال پیامک فعال باشد</label>
-    </div></ActionForm> : <dl className="details"><div><dt>نام مطب</dt><dd>{row.clinic_name}</dd></div><div><dt>هزینهٔ ویزیت</dt><dd>{toman(row.consultation_fee)}</dd></div><div><dt>تلفن مطب</dt><dd><bdi>{row.phone || '—'}</bdi></dd></div></dl>}</Load></Panel>
+    </div></ActionForm> : <dl className="details"><div><dt>نام مطب</dt><dd>{row.clinic_name}</dd></div><div><dt>هزینهٔ مشاوره</dt><dd>{toman(row.consultation_fee)}</dd></div><div><dt>تلفن مطب</dt><dd><bdi>{row.phone || '—'}</bdi></dd></div></dl>}</Load></Panel>
   </Page>
 }
 export function Staff() {

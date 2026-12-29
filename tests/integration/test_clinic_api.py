@@ -1009,12 +1009,15 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
         )
         assert group.status_code == 201, group.text
         group_key = f"GROUP_{group.json()['id']}"
+        template_text = "توصیه پایه " * 100 + "\n\nEND OF TEMPLATE"
+        custom_text = "توصیه اختصاصی " * 100 + "\n\nEND OF RECOMMENDATION"
         template = await client.post(
             "/api/v1/temperament-templates",
             headers=doctor_headers,
-            json={"temperament": "DAMAVI", "category": group_key, "text": "توصیه پایه"},
+            json={"temperament": "DAMAVI", "category": group_key, "text": template_text},
         )
         assert template.status_code == 201, template.text
+        assert template.json()["text"] == template_text
 
         exam = await client.post(
             "/api/v1/examinations",
@@ -1030,7 +1033,8 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
                         "category": group_key,
                         "text": "متن محلی جایگزین می‌شود",
                         "template_id": template.json()["id"],
-                    }
+                    },
+                    {"category": group_key, "text": custom_text},
                 ],
                 "problems": [
                     {
@@ -1049,7 +1053,10 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
             f"/api/v1/examinations/{exam.json()['id']}/finalize", headers=doctor_headers
         )
         assert finalized_exam.status_code == 200, finalized_exam.text
-        assert finalized_exam.json()["treatment_recommendations"][0]["text"] == "توصیه پایه"
+        assert [item["text"] for item in finalized_exam.json()["treatment_recommendations"]] == [
+            template_text,
+            custom_text,
+        ]
         changed_template = await client.put(
             f"/api/v1/temperament-templates/{template.json()['id']}",
             headers=doctor_headers,
@@ -1063,7 +1070,7 @@ async def test_prescription_invoice_payment_and_idempotent_dispensing(
         )
         assert amended_exam.status_code == 200, amended_exam.text
         assert amended_exam.json()["status"] == "AMENDED"
-        assert amended_exam.json()["treatment_recommendations"][0]["text"] == "توصیه پایه"
+        assert amended_exam.json()["treatment_recommendations"][0]["text"] == template_text
         prescription = await client.post(
             "/api/v1/prescriptions",
             headers=doctor_headers,

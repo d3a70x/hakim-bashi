@@ -69,7 +69,7 @@ export function NewRecord() {
 }
 const profileTabs = [
   ['profile', 'اطلاعات فردی'], ['visits', 'سوابق مراجعات'], ['exams', 'شرح حال و معاینات'], ['prescriptions', 'نسخه‌ها'],
-  ['appointments', 'نوبت‌ها'], ['invoices', 'صورتحساب‌ها'], ['notes', 'یادداشت‌های پزشک'],
+  ['appointments', 'مشاوره‌ها'], ['invoices', 'صورتحساب‌ها'], ['notes', 'یادداشت‌های پزشک'],
 ]
 export function RecordProfile() {
   const id = Number(useParams().id)
@@ -106,7 +106,7 @@ export function RecordProfile() {
   return <Page title="پروندهٔ بیمار"><Load query={row}>{(data) => <>
     <Panel className="profile-hero"><div className="profile-title"><span className="avatar"><UserRound size={25}/></span><div><h2>{nameOf(data)}</h2><bdi>{data.record_number}</bdi></div></div>
       <div className="actions">{clinical && !data.archived_at && <Link className="btn" to={`/admin/patients/${id}/examinations/new`}><FilePlus2 size={17}/> معاینه جدید</Link>}
-        {!data.archived_at && <Link className="btn secondary" to={`/admin/calendar?patient=${id}`}>رزرو نوبت</Link>}
+        {!data.archived_at && <Link className="btn secondary" to={`/admin/calendar?patient=${id}`}>رزرو مشاوره</Link>}
         {(!data.archived_at || role === 'SUPER_ADMIN') && <button className="btn secondary" onClick={() => setModal('edit')}>ویرایش اطلاعات</button>}</div></Panel>
     <nav className="tabs" aria-label="بخش‌های پرونده">{profileTabs.filter(([key]) => clinical || !['notes', 'prescriptions', 'visits', 'exams'].includes(key)).map(([key, title]) =>
       <button key={key} className={tab === key ? 'active' : ''} onClick={() => setParams({ tab: key })}>{title}</button>)}</nav>
@@ -121,7 +121,7 @@ export function RecordProfile() {
         key: exam.id, cells: [date(exam.visit_at), label(exam.visit_type), <Badge value={exam.status}/>, tab === 'notes' ? exam.private_notes || '—' : <Link to={`/admin/examinations/${exam.id}`}>مشاهدهٔ معاینه</Link>],
       }))}/>}</Load>
     </Panel>}
-    {tab === 'appointments' && <Panel title="نوبت‌ها"><Load query={appointments}>{(data) => <Table headings={['تاریخ', 'پزشک', 'نوع', 'وضعیت']} rows={data.map((item) => ({ key: item.id, cells: [date(item.starts_at), item.doctor_name, label(item.visit_type), <Badge value={item.status}/>] }))}/>}</Load></Panel>}
+    {tab === 'appointments' && <Panel title="مشاوره‌ها"><Load query={appointments}>{(data) => <Table headings={['تاریخ', 'پزشک', 'نوع', 'وضعیت']} rows={data.map((item) => ({ key: item.id, cells: [date(item.starts_at), item.doctor_name, label(item.visit_type), <Badge value={item.status}/>] }))}/>}</Load></Panel>}
     {tab === 'invoices' && <Panel title="صورتحساب‌ها"><Load query={invoices}>{(data) => <Table headings={['شماره صورتحساب', 'تاریخ', 'وضعیت']} rows={data.map((item) => ({ key: item.id, cells: [<Link to={`/admin/invoices/${item.id}`}><bdi>{item.invoice_number}</bdi></Link>, date(item.created_at), <Badge value={item.status}/>] }))}/>}</Load></Panel>}
     {modal === 'edit' && <Dialog title="ویرایش پرونده" close={() => setModal(null)}><ActionForm run={async (form) => { await result(api.PUT('/api/v1/patients/{record_id}', { ...patientId(id), body: recordBody(form) })); await refresh() }}><RecordFields row={data}/></ActionForm></Dialog>}
     {modal === 'archive' && <Dialog title="بایگانی پرونده" close={() => setModal(null)}><p>آیا این پرونده بایگانی شود؟</p><ActionForm button="تأیید بایگانی" run={async () => { await result(api.DELETE('/api/v1/patients/{record_id}', patientId(id))); await refresh() }}/></Dialog>}

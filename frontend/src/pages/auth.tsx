@@ -28,8 +28,8 @@ export function Login({ admin = false }: { admin?: boolean }) {
   const field = admin ? 'نام کاربری' : 'شماره تلفن همراه'
   return <div className="auth-card">
     <span className="auth-icon">{admin ? <KeyRound size={25}/> : <UserRound size={25}/>}</span>
-    <h1>{admin ? 'ورود کارکنان' : 'ورود به پنل بیمار'}</h1>
-    <p>{admin ? 'با نام کاربری مطب وارد شوید.' : 'برای مشاهدهٔ نوبت‌ها و نسخه‌های خود وارد شوید.'}</p>
+    <h1>{admin ? 'ورود کارکنان' : 'ورود به حساب'}</h1>
+    <p>{admin ? 'با نام کاربری وارد شوید.' : 'برای مشاهدهٔ مشاوره‌های خود وارد شوید.'}</p>
     <form className="form" noValidate onSubmit={handleSubmit(async (values) => {
       setFailure(null)
       try {
@@ -51,12 +51,12 @@ export function Login({ admin = false }: { admin?: boolean }) {
       <Link to="/forgot-password" className="text-link">رمز عبور را فراموش کرده‌ام</Link>
       <button type="submit" className="btn wide" disabled={isSubmitting}>{isSubmitting ? 'در حال ورود…' : 'ورود'}</button>
     </form>
-    <div className="auth-links">{admin ? <Link to="/login">ورود بیمار</Link> : <Link to="/register">ساخت حساب بیمار</Link>}</div>
+    <div className="auth-links">{admin ? <Link to="/login">ورود</Link> : <Link to="/register">ساخت حساب</Link>}</div>
   </div>
 }
 export function Register() {
   const navigate = useNavigate()
-  return <div className="auth-card"><h1>ثبت‌نام بیمار</h1><p>پس از تأیید مطب می‌توانید وارد حساب خود شوید.</p>
+  return <div className="auth-card"><h1>ثبت‌نام</h1><p>پس از تأیید مطب می‌توانید وارد حساب خود شوید.</p>
     <ActionForm button="ارسال درخواست عضویت" run={async (form) => {
       const phone = mobile(str(form, 'mobile'))
       if (!/^09\d{9}$/.test(phone) || form.get('password') !== form.get('password_confirmation')) {
@@ -79,7 +79,7 @@ export function RegistrationStatus() {
   const state = useLocation().state as { status?: string } | null
   const status = state?.status
   return <div className="auth-card"><span className="auth-icon"><Hourglass size={25}/></span><h1>وضعیت عضویت</h1>
-    {status && <Badge value={status}/>}<p>{status === 'PENDING' ? 'درخواست شما ثبت شده است. پس از تأیید مطب دوباره وارد شوید.' : 'برای بررسی دسترسی خود وارد شوید یا وضعیت عضویت را از مطب پیگیری کنید.'}</p>
+    {status && <Badge value={status}/>}<p>{status === 'PENDING' ? 'درخواست شما ثبت شده است. پس از تأیید دوباره وارد شوید.' : 'برای بررسی دسترسی خود وارد شوید یا وضعیت عضویت را پیگیری کنید.'}</p>
     <Link className="btn wide" to="/login">بازگشت به ورود</Link></div>
 }
 export function Recovery({ reset = false }: { reset?: boolean }) {

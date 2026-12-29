@@ -98,7 +98,7 @@ class RecommendationTemplate(Model):
     id = fields.IntField(primary_key=True)
     temperament = fields.CharEnumField(Temperament, max_length=20)
     category = fields.CharField(max_length=32)
-    text = fields.CharField(max_length=1000)
+    text = fields.TextField()
     active = fields.BooleanField(default=True)
     created_by = fields.ForeignKeyField("users.UserRecord", related_name="recommendation_templates")
     created_at = fields.DatetimeField(auto_now_add=True)
@@ -120,7 +120,7 @@ class ExaminationRecommendation(Model):
         "clinical.RecommendationTemplate", related_name="selections", null=True
     )
     category = fields.CharField(max_length=32)
-    text = fields.CharField(max_length=1000)
+    text = fields.TextField()
     created_at = fields.DatetimeField(auto_now_add=True)
 
     class Meta(Model.Meta):

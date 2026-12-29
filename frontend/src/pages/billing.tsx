@@ -54,7 +54,7 @@ function InvoiceCreateForm({ preset }: { preset: string | null }) {
     const row = await result(api.POST('/api/v1/billing/invoices', { body: { prescription_id: int(form, 'prescription'), consultation_fee: int(form, 'fee') } }))
     await cache.invalidateQueries({ queryKey: ['invoices'] }); navigate(`/admin/invoices/${row.id}`)
   }}><Field label="شناسهٔ نسخهٔ نهایی"><input name="prescription" required inputMode="numeric" defaultValue={preset || ''}/></Field>
-    <Field label="هزینهٔ ویزیت (تومان)"><MoneyInput name="fee" required defaultValue={values.consultation_fee}/></Field>
+    <Field label="هزینهٔ مشاوره (تومان)"><MoneyInput name="fee" required defaultValue={values.consultation_fee}/></Field>
   </ActionForm>}</Load>
 }
 export function Invoices({ patient = false }: { patient?: boolean }) {
@@ -112,7 +112,7 @@ export function InvoiceDetail({ patient = false }: { patient?: boolean }) {
       <Table headings={['دارو', 'تعداد', 'قیمت واحد', 'روش مصرف', 'جمع']} rows={row.items.map((item) => ({
         key: item.id, cells: [item.medication_name, number(item.quantity), toman(item.unit_price), item.instructions || '—', toman(item.line_total)],
       }))}/>
-      <dl className="details totals">{[['هزینه ویزیت', row.consultation_fee], ['جمع دارو', row.medication_subtotal], ['تخفیف', row.discount], ['مبلغ نهایی', row.total],
+      <dl className="details totals">{[['هزینه مشاوره', row.consultation_fee], ['جمع دارو', row.medication_subtotal], ['تخفیف', row.discount], ['مبلغ نهایی', row.total],
         ['پرداخت‌شده', row.paid], ['ماندهٔ پرداخت', row.balance]].map(([caption, value]) => <div key={caption}><dt>{caption}</dt><dd>{toman(Number(value))}</dd></div>)}</dl>
     </PrintLayout></Panel>
     <Panel title="گردش پرداخت"><Table headings={['تاریخ', 'نوع', 'روش', 'مبلغ', 'مرجع']} rows={row.payments.map((entry) => ({

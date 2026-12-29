@@ -510,9 +510,7 @@ async def download_prescription_pdf(
         paper_size=clinic.document_paper_size,
         patient_name=f"{row.patient.first_name} {row.patient.last_name}",
         record_number=row.patient.record_number,
-        doctor_name=f"{row.doctor.first_name} {row.doctor.last_name}",
         issued_on=(row.finalized_at or row.created_at).date(),
-        prescription_number=row.prescription_number,
         notes=row.notes,
         items=[
             {

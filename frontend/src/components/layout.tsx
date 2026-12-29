@@ -6,16 +6,16 @@ import { date, label, today } from '../lib/format'
 import { useIdentity } from './session'
 import { Dialog } from './ui'
 
-const clinic = 'مطب طب سنتی حکیم باشی'
+const clinic = 'حکیم باشی'
 export function Brand({ compact = false }: { compact?: boolean }) {
-  return <div className="brand"><span className="brand-icon"><Leaf size={24}/></span>{!compact && <div><strong>حکیم باشی</strong><small>مطب طب سنتی</small></div>}</div>
+  return <div className="brand"><span className="brand-icon"><Leaf size={24}/></span>{!compact && <div><strong>حکیم باشی</strong></div>}</div>
 }
 const adminNav = [
   { title: 'داشبورد', to: '/admin/dashboard', icon: PanelTop },
   { title: 'مدیریت کاربران', to: '/admin/users', icon: Users, roles: ['SUPER_ADMIN', 'RECEPTIONIST'] },
   { title: 'لیست بیماران', to: '/admin/patients', icon: UserRound },
   { title: 'تشکیل پرونده', to: '/admin/patients/new', icon: ClipboardPlus },
-  { title: 'تقویم نوبت‌ها', to: '/admin/calendar', icon: CalendarDays },
+  { title: 'تقویم مشاوره‌ها', to: '/admin/calendar', icon: CalendarDays },
   { title: 'برنامه کاری', to: '/admin/schedule', icon: CalendarDays, roles: ['SUPER_ADMIN', 'DOCTOR'] },
   { title: 'معاینه و صدور نسخه', to: '/admin/examinations', icon: Stethoscope, roles: ['SUPER_ADMIN', 'DOCTOR'] },
   { title: 'مدیریت داروخانه', to: '/admin/pharmacy', icon: Package },
@@ -24,7 +24,7 @@ const adminNav = [
 ]
 const patientNav = [
   { title: 'خانه', to: '/patient/dashboard', icon: House },
-  { title: 'رزرو نوبت', to: '/patient/appointments/book', icon: CalendarDays },
+  { title: 'رزرو مشاوره', to: '/patient/appointments/book', icon: CalendarDays },
   { title: 'سوابق', to: '/patient/visits', icon: HeartPulse },
   { title: 'نسخه‌ها', to: '/patient/prescriptions', icon: FileText },
   { title: 'پروفایل', to: '/patient/profile', icon: UserRound },
@@ -75,7 +75,7 @@ export function PatientLayout() {
 export function AuthLayout() {
   return <div className="auth-layout">
     <aside className="auth-aside"><div className="auth-decoration" aria-hidden="true"><Leaf strokeWidth={0.45}/></div>
-      <Brand/><div className="auth-aside-copy"><span>مطب طب سنتی</span><h2>حکیم باشی</h2><p>رزرو نوبت و دسترسی به سوابق و نسخه‌ها</p></div>
+      <Brand/><div className="auth-aside-copy"><h2>حکیم باشی</h2><p>رزرو مشاوره و دسترسی به سوابق</p></div>
     </aside>
     <section className="auth-main"><div className="auth-mobile-brand"><Brand/></div><Outlet/></section>
   </div>

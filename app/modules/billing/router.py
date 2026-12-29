@@ -196,7 +196,6 @@ async def download_invoice_pdf(
         paper_size=clinic.document_paper_size,
         patient_name=f"{row.patient.first_name} {row.patient.last_name}",
         record_number=row.patient.record_number,
-        invoice_number=row.invoice_number,
         issued_on=row.created_at.date(),
         items=[
             {

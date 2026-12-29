@@ -6,15 +6,15 @@ import hero from '../assets/clinic-hero.webp'
 import './landing.css'
 
 const steps = [
-  { title: 'وارد حساب بیمار شوید', detail: 'اگر حساب ندارید، درخواست عضویت ثبت کنید. پس از تأیید مطب می‌توانید وارد شوید.' },
-  { title: 'روز و ساعت مراجعه را انتخاب کنید', detail: 'تقویم شمسی ساعت‌های آزاد را نشان می‌دهد. زمان مناسب خود را انتخاب و نوبت را تأیید کنید.' },
-  { title: 'نوبت و سوابق خود را پیگیری کنید', detail: 'جزئیات نوبت، سوابق ویزیت و نسخه‌های نهایی از پنل بیمار در دسترس‌اند.' },
+  { title: 'وارد حساب شوید', detail: 'اگر حساب ندارید، درخواست عضویت ثبت کنید. پس از تأیید درخواست می‌توانید وارد شوید.' },
+  { title: 'روز و ساعت مراجعه را انتخاب کنید', detail: 'تقویم شمسی ساعت‌های آزاد را نشان می‌دهد. زمان مناسب خود را انتخاب و مشاوره را تأیید کنید.' },
+  { title: 'مشاوره و سوابق خود را پیگیری کنید', detail: 'جزئیات مشاوره، سوابق مشاوره و نسخه‌های نهایی از پنل شما در دسترس‌اند.' },
 ]
 
 const questions = [
-  { question: 'برای رزرو نوبت باید حساب داشته باشم؟', answer: 'بله. برای رزرو اینترنتی ابتدا ثبت‌نام کنید و پس از تأیید درخواست از طرف مطب، با شمارهٔ همراهتان وارد حساب شوید.' },
-  { question: 'می‌توانم زمان نوبتم را تغییر دهم؟', answer: 'از بخش «نوبت‌های من» می‌توانید در مهلتی که مطب تعیین کرده، نوبت خود را جابه‌جا یا لغو کنید.' },
-  { question: 'نسخهٔ ویزیت را از کجا ببینم؟', answer: 'بعد از نهایی شدن نسخه، آن را در بخش «نسخه‌های من» ببینید یا فایل PDF آن را دانلود کنید.' },
+  { question: 'برای رزرو مشاوره باید حساب داشته باشم؟', answer: 'بله. برای رزرو اینترنتی ابتدا ثبت‌نام کنید و پس از تأیید درخواست، با شمارهٔ همراهتان وارد حساب شوید.' },
+  { question: 'می‌توانم زمان مشاوره‌ام را تغییر دهم؟', answer: 'از بخش «مشاوره‌های من» می‌توانید در مهلت تعیین‌شده، مشاوره خود را جابه‌جا یا لغو کنید.' },
+  { question: 'نسخهٔ مشاوره را از کجا ببینم؟', answer: 'بعد از نهایی شدن نسخه، آن را در بخش «نسخه‌های من» ببینید یا فایل PDF آن را دانلود کنید.' },
 ]
 
 export function Landing() {
@@ -30,10 +30,10 @@ export function Landing() {
         <a href="#landing-top" aria-label="حکیم‌باشی، بالای صفحه"><Brand/></a>
         <nav className="clinic-nav" aria-label="راهنمای صفحه">
           <a href="#clinic-services">خدمات آنلاین</a>
-          <a href="#clinic-guide">راهنمای نوبت</a>
+          <a href="#clinic-guide">راهنمای مشاوره</a>
           <a href="#clinic-faq">پرسش‌های متداول</a>
         </nav>
-        <Link className="clinic-entry" to={portal}><UserRound size={17} aria-hidden="true"/>{patient ? 'پنل بیمار' : 'ورود بیمار'}</Link>
+        <Link className="clinic-entry" to={portal}><UserRound size={17} aria-hidden="true"/>{patient ? 'پنل من' : 'ورود'}</Link>
       </div>
     </header>
 
@@ -41,10 +41,10 @@ export function Landing() {
       <section className="clinic-wrap clinic-hero">
         <div className="clinic-hero-copy">
           <Sprout className="clinic-hero-mark" size={40} strokeWidth={1.2} aria-hidden="true"/>
-          <h1>مطب طب سنتی <span>حکیم‌باشی</span></h1>
-          <p>نوبت حضوری یا تلفنی رزرو کنید و پس از ویزیت به سوابق و نسخه‌هایتان دسترسی داشته باشید.</p>
+          <h1><span>حکیم‌باشی</span></h1>
+          <p>مشاوره حضوری یا تلفنی رزرو کنید و پس از مشاوره به سوابق و نسخه‌هایتان دسترسی داشته باشید.</p>
           <div className="clinic-hero-actions">
-            <Link className="clinic-cta clinic-cta-light" to={booking}><CalendarDays size={19} aria-hidden="true"/> رزرو نوبت <ArrowUpLeft size={17} aria-hidden="true"/></Link>
+            <Link className="clinic-cta clinic-cta-light" to={booking}><CalendarDays size={19} aria-hidden="true"/> رزرو مشاوره <ArrowUpLeft size={17} aria-hidden="true"/></Link>
             <a className="clinic-guide-link" href="#clinic-guide">راهنمای رزرو <ArrowDown size={16} aria-hidden="true"/></a>
           </div>
         </div>
@@ -52,11 +52,11 @@ export function Landing() {
       </section>
 
       <section className="clinic-wrap clinic-services" id="clinic-services" aria-labelledby="clinic-services-title">
-        <h2 id="clinic-services-title">خدمات آنلاین مطب</h2>
+        <h2 id="clinic-services-title">خدمات آنلاین</h2>
         <div className="clinic-services-list">
           {[
-            { to: booking, icon: CalendarDays, title: 'رزرو نوبت', detail: 'انتخاب زمان مراجعه از تقویم مطب' },
-            { to: '/patient/visits', icon: UserRound, title: 'سوابق ویزیت', detail: 'مرور مراجعات و توصیه‌های پزشک' },
+            { to: booking, icon: CalendarDays, title: 'رزرو مشاوره', detail: 'انتخاب زمان مراجعه از تقویم' },
+            { to: '/patient/visits', icon: UserRound, title: 'سوابق مشاوره', detail: 'مرور مراجعات و توصیه‌ها' },
             { to: '/patient/prescriptions', icon: FileText, title: 'نسخه‌های من', detail: 'مشاهده و دانلود نسخه‌های نهایی' },
           ].map(({ to, icon: Icon, title, detail }) => <Link className="clinic-service" to={to} key={to}>
             <span className="clinic-service-icon"><Icon size={22} strokeWidth={1.65} aria-hidden="true"/></span>
@@ -69,9 +69,9 @@ export function Landing() {
       <section className="clinic-guide" id="clinic-guide" aria-labelledby="clinic-guide-title">
         <div className="clinic-wrap clinic-guide-inner">
           <div>
-            <h2 id="clinic-guide-title">چطور نوبت بگیرم؟</h2>
-            <p>اگر برای اولین بار به حکیم‌باشی مراجعه می‌کنید، با ساخت حساب بیمار شروع کنید.</p>
-            <Link className="clinic-cta clinic-cta-dark" to={patient ? booking : '/register'}>{patient ? 'انتخاب نوبت' : 'ثبت‌نام بیمار'} <ArrowLeft size={17} aria-hidden="true"/></Link>
+            <h2 id="clinic-guide-title">چطور مشاوره بگیرم؟</h2>
+            <p>اگر برای اولین بار به حکیم‌باشی مراجعه می‌کنید، با ساخت حساب شروع کنید.</p>
+            <Link className="clinic-cta clinic-cta-dark" to={patient ? booking : '/register'}>{patient ? 'انتخاب مشاوره' : 'ثبت‌نام'} <ArrowLeft size={17} aria-hidden="true"/></Link>
           </div>
           <ol className="clinic-steps">{steps.map(({ title, detail }, index) => <li key={title}>
             <span aria-hidden="true">{['۱', '۲', '۳'][index]}</span>

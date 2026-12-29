@@ -82,8 +82,8 @@ export function Booking({ patient = true, reschedule, initialPatient = 0, onComp
       throw error
     }
   }
-  if (booked) return <Panel className="booking-success"><CheckCircle2 size={40}/><h2>{reschedule ? 'نوبت جابه‌جا شد' : 'نوبت ثبت شد'}</h2><p>{booked.doctor_name} · {date(booked.starts_at)} · {time(booked.starts_at)}</p><p>شمارهٔ نوبت <strong>{number(booked.id)}</strong></p><Badge value={booked.status}/>
-    {patient && <Link className="btn secondary" to="/patient/appointments">مشاهدهٔ نوبت‌ها</Link>}</Panel>
+  if (booked) return <Panel className="booking-success"><CheckCircle2 size={40}/><h2>{reschedule ? 'مشاوره جابه‌جا شد' : 'مشاوره ثبت شد'}</h2><p>{booked.doctor_name} · {date(booked.starts_at)} · {time(booked.starts_at)}</p><p>شمارهٔ مشاوره <strong>{number(booked.id)}</strong></p><Badge value={booked.status}/>
+    {patient && <Link className="btn secondary" to="/patient/appointments">مشاهدهٔ مشاوره‌ها</Link>}</Panel>
   return <div className="booking-layout"><div className="booking-content">
     {!patient && !reschedule && <Panel title="بیمار"><SearchBox value={search} onChange={(value) => { setSearch(value); setPatientId(0) }} placeholder="جست‌وجوی نام یا شماره پرونده"/>
       {patientId > 0 && <p>پروندهٔ انتخاب‌شده {number(patientId)}</p>}{delayed && <Load query={records}>{({ items }) => <ul className="simple-list">{items.map((item) => <li key={item.id}><button className="text-link" onClick={() => setPatientId(item.id)}>{item.first_name} {item.last_name} · <bdi>{item.record_number}</bdi></button></li>)}</ul>}</Load>}
@@ -105,7 +105,7 @@ export function Booking({ patient = true, reschedule, initialPatient = 0, onComp
         return availability.slots.some((entry) => entry.visit_type === type) ? 'open' : 'unavailable'
       }} choose={(day) => { setSelected(day); setSlot(undefined); setReview(false); void available.refetch() }}/>
       <div className="calendar-legend"><span><i className="legend-open"/> دارای ساعت آزاد</span><span><i/> غیرقابل رزرو</span><span><i className="legend-selected"/> تاریخ انتخاب‌شده</span></div>
-      {available.isFetching && <p role="status" className="muted">در حال بررسی ظرفیت نوبت‌ها…</p>}
+      {available.isFetching && <p role="status" className="muted">در حال بررسی ظرفیت مشاوره‌ها…</p>}
       {available.isError && <ErrorState error={available.error} retry={() => void available.refetch()}/>}
     </Panel>
     {selected && <Panel title="انتخاب ساعت">{times.length ? periods.map(([caption, from, to]) => {
@@ -115,14 +115,14 @@ export function Booking({ patient = true, reschedule, initialPatient = 0, onComp
           key={entry.starts_at} onClick={() => { setSlot(entry); setReview(false) }}><Clock3 size={17}/>{time(entry.starts_at)}</button>)}</div></section>
     }) : <Empty text="ساعت آزادی برای این روز وجود ندارد."/>}</Panel>}
 
-  </div><aside className="booking-summary"><Panel title="خلاصهٔ نوبت"><dl className="details compact"><div><dt>نوع مراجعه</dt><dd>{label(type)}</dd></div><div><dt>تاریخ</dt><dd>{date(selected)}</dd></div><div><dt>ساعت</dt><dd>{slot ? time(slot.starts_at) : '—'}</dd></div></dl>
-    <button className="btn wide" disabled={!slot || available.isFetching || !times.some((item) => item.starts_at === slot.starts_at) || (!patient && !reschedule && !patientId)} onClick={() => setReview(true)}>بررسی و تأیید نوبت</button></Panel></aside>
-    {review && <Dialog title="تأیید نوبت" close={() => setReview(false)}><p>{label(type)} · {date(selected)} · {slot ? time(slot.starts_at) : '—'}</p>
-      <ActionForm button={reschedule ? 'تأیید جابه‌جایی' : 'ثبت نوبت'} disabled={!slot || available.isFetching} run={save}><Field label={reschedule ? 'دلیل جابه‌جایی' : purpose === 'MANUAL_THERAPY' && type === 'IN_PERSON' ? 'توضیحات یداوی (ماساژ، بادکش، حجامت و ...)' : 'یادداشت نوبت'}><textarea name="note" required={!reschedule && type === 'IN_PERSON' && purpose === 'MANUAL_THERAPY'} maxLength={reschedule ? 500 : 1000}/></Field></ActionForm></Dialog>}
+  </div><aside className="booking-summary"><Panel title="خلاصهٔ مشاوره"><dl className="details compact"><div><dt>نوع مراجعه</dt><dd>{label(type)}</dd></div><div><dt>تاریخ</dt><dd>{date(selected)}</dd></div><div><dt>ساعت</dt><dd>{slot ? time(slot.starts_at) : '—'}</dd></div></dl>
+    <button className="btn wide" disabled={!slot || available.isFetching || !times.some((item) => item.starts_at === slot.starts_at) || (!patient && !reschedule && !patientId)} onClick={() => setReview(true)}>بررسی و تأیید مشاوره</button></Panel></aside>
+    {review && <Dialog title="تأیید مشاوره" close={() => setReview(false)}><p>{label(type)} · {date(selected)} · {slot ? time(slot.starts_at) : '—'}</p>
+      <ActionForm button={reschedule ? 'تأیید جابه‌جایی' : 'ثبت مشاوره'} disabled={!slot || available.isFetching} run={save}><Field label={reschedule ? 'دلیل جابه‌جایی' : purpose === 'MANUAL_THERAPY' && type === 'IN_PERSON' ? 'توضیحات یداوی (ماساژ، بادکش، حجامت و ...)' : 'یادداشت مشاوره'}><textarea name="note" required={!reschedule && type === 'IN_PERSON' && purpose === 'MANUAL_THERAPY'} maxLength={reschedule ? 500 : 1000}/></Field></ActionForm></Dialog>}
   </div>
 }
 
-const transition = { confirm: 'تأیید نوبت', 'check-in': 'ثبت پذیرش', complete: 'تکمیل نوبت', 'no-show': 'ثبت عدم مراجعه', cancel: 'لغو نوبت' } as const
+const transition = { confirm: 'تأیید مشاوره', 'check-in': 'ثبت پذیرش', complete: 'تکمیل مشاوره', 'no-show': 'ثبت عدم مراجعه', cancel: 'لغو مشاوره' } as const
 const transitionPaths = {
   confirm: '/api/v1/appointments/{appointment_id}/confirm', 'check-in': '/api/v1/appointments/{appointment_id}/check-in',
   complete: '/api/v1/appointments/{appointment_id}/complete', 'no-show': '/api/v1/appointments/{appointment_id}/no-show', cancel: '/api/v1/appointments/{appointment_id}/cancel',
@@ -158,7 +158,7 @@ export function AppointmentList({ patient = false }: { patient?: boolean }) {
     result(api.GET('/api/v1/appointments/{appointment_id}', { signal, params: { path: { appointment_id: active!.id } } })) })
   const doctor = role?.role === 'DOCTOR'
   function move(amount: number) { setDay(addDays(day, amount)); setOffset(0) }
-  return <Page title={patient ? 'نوبت‌های من' : 'تقویم نوبت‌ها'} actions={patient ? <Link className="btn" to="/patient/appointments/book"><Plus size={18}/> رزرو نوبت</Link> : <button className="btn" onClick={() => setModal('new')}><Plus size={18}/> نوبت جدید</button>}>
+  return <Page title={patient ? 'مشاوره‌های من' : 'تقویم مشاوره‌ها'} actions={patient ? <Link className="btn" to="/patient/appointments/book"><Plus size={18}/> رزرو مشاوره</Link> : <button className="btn" onClick={() => setModal('new')}><Plus size={18}/> مشاوره جدید</button>}>
     {!patient && <Panel><div className="tabs">{([['daily', 'روزانه'], ['weekly', 'هفتگی'], ['monthly', 'ماهانه']] as const).map(([key, title]) =>
       <button className={view === key ? 'active' : ''} key={key} onClick={() => { setView(key); setOffset(0) }}>{title}</button>)}</div>
       <div className="calendar-toolbar"><button className="icon-btn" aria-label="بازهٔ قبل" onClick={() => { if (view === 'monthly') { setDay(jalaliMonthStart(day, -1)); setOffset(0) } else move(view === 'daily' ? -1 : -7) }}><ChevronRight size={22}/></button>
@@ -172,7 +172,7 @@ export function AppointmentList({ patient = false }: { patient?: boolean }) {
             {items.slice(0, 3).map((item) => <span className="calendar-event" key={item.id}>{time(item.starts_at)} · {item.patient_name}</span>)}</div>
         })}</div></div>}
     </Panel>}
-    <Panel title={patient ? 'نوبت‌های پیش رو و گذشته' : 'فهرست نوبت‌ها'}>{confirm.isError && <ErrorState error={confirm.error}/>}<Field label="وضعیت نوبت"><Select value={filter} onChange={(value) => { setFilter(value); setOffset(0) }} placeholder="همه" options={['PENDING', 'CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED', 'NO_SHOW']}/></Field>
+    <Panel title={patient ? 'مشاوره‌های پیش رو و گذشته' : 'فهرست مشاوره‌ها'}>{confirm.isError && <ErrorState error={confirm.error}/>}<Field label="وضعیت مشاوره"><Select value={filter} onChange={(value) => { setFilter(value); setOffset(0) }} placeholder="همه" options={['PENDING', 'CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED', 'NO_SHOW']}/></Field>
       <Load query={query}>{({ items, total }) => <><Table headings={patient ? ['پزشک', 'زمان', 'نوع', 'وضعیت', 'عملیات'] : ['بیمار', 'پزشک', 'زمان', 'نوع', 'وضعیت', 'عملیات']} rows={items.map((row) => {
         const mutable = row.status === 'PENDING' || row.status === 'CONFIRMED'
         const next: (Transition | 'reschedule')[] = []
@@ -193,11 +193,11 @@ export function AppointmentList({ patient = false }: { patient?: boolean }) {
             <Link to={`/admin/patients/${row.patient_id}/examinations/new?appointment=${row.id}&type=${row.visit_type}`}>شروع معاینه</Link>}</div>] }
       })}/><Pagination offset={offset} size={20} last={offset + 20 >= total} onChange={setOffset}/></>}</Load>
     </Panel>
-    {(modal === 'new' || modal === 'reschedule') && <Dialog title={modal === 'new' ? 'ثبت نوبت' : 'جابه‌جایی نوبت'} close={() => setModal(null)}><Booking patient={patient} initialPatient={initialPatient} reschedule={modal === 'reschedule' ? active : undefined}/></Dialog>}
-    {modal === 'detail' && <Dialog title="جزئیات نوبت" close={() => setModal(null)}><Load query={appointment}>{(row) => <dl className="details">
-      <div><dt>شمارهٔ نوبت</dt><dd>{number(row.id)}</dd></div><div><dt>پزشک</dt><dd>{row.doctor_name}</dd></div>
+    {(modal === 'new' || modal === 'reschedule') && <Dialog title={modal === 'new' ? 'ثبت مشاوره' : 'جابه‌جایی مشاوره'} close={() => setModal(null)}><Booking patient={patient} initialPatient={initialPatient} reschedule={modal === 'reschedule' ? active : undefined}/></Dialog>}
+    {modal === 'detail' && <Dialog title="جزئیات مشاوره" close={() => setModal(null)}><Load query={appointment}>{(row) => <dl className="details">
+      <div><dt>شمارهٔ مشاوره</dt><dd>{number(row.id)}</dd></div><div><dt>پزشک</dt><dd>{row.doctor_name}</dd></div>
       <div><dt>تاریخ و ساعت</dt><dd>{date(row.starts_at)} · {time(row.starts_at)}</dd></div><div><dt>نوع مراجعه</dt><dd>{label(row.visit_type)}</dd></div>
-      <div><dt>وضعیت</dt><dd><Badge value={row.status}/></dd></div><div><dt>نوع خدمت</dt><dd>{row.purpose === 'MANUAL_THERAPY' ? 'یداوی' : row.purpose === 'EXAMINATION' ? 'معاینه' : '—'}</dd></div><div><dt>یادداشت نوبت</dt><dd>{row.patient_note || '—'}</dd></div>
+      <div><dt>وضعیت</dt><dd><Badge value={row.status}/></dd></div><div><dt>نوع خدمت</dt><dd>{row.purpose === 'MANUAL_THERAPY' ? 'یداوی' : row.purpose === 'EXAMINATION' ? 'معاینه' : '—'}</dd></div><div><dt>یادداشت مشاوره</dt><dd>{row.patient_note || '—'}</dd></div>
     </dl>}</Load></Dialog>}
     {modal && modal in transition && active && <Dialog title={transition[modal as Transition]} close={() => setModal(null)}><ActionForm button="تأیید" run={async (form) => {
       await result(api.POST(transitionPaths[modal as Transition], { params: { path: { appointment_id: active.id } }, body: { reason: optional(form, 'reason') } }))
@@ -231,8 +231,8 @@ export function Schedule() {
       starts_at: wholeDay ? undefined : from, ends_at: wholeDay ? undefined : to } } })) })
   const refresh = () => Promise.all(['schedule', 'appointments', 'availability', 'dashboard'].map((key) => cache.invalidateQueries({ queryKey: [key] })))
   function openClosure(day = '', fullDay = true) { setDetailDay(''); setClosure(day); setWholeDay(fullDay); setFrom(''); setTo(''); setModal(true) }
-  return <Page title="برنامهٔ کاری" summary="ساعت‌های ویزیت، وقفه‌ها و تعطیلی مطب" actions={<button className="btn secondary" onClick={() => openClosure()}><CalendarDays size={18}/> تعطیلی روز</button>}>
-    <Panel title="برنامهٔ پیش‌فرض مطب"><p>شنبه تا پنجشنبه، ساعت ۱۳ تا ۲۲ · نوبت‌های حضوری ۳۰ دقیقه‌ای</p><p className="muted">جمعه‌ها تعطیل است. بازهٔ اختصاصی پزشک در هر روز جایگزین برنامهٔ پیش‌فرض همان روز می‌شود.</p>
+  return <Page title="برنامهٔ کاری" summary="ساعت‌های مشاوره، وقفه‌ها و تعطیلی مطب" actions={<button className="btn secondary" onClick={() => openClosure()}><CalendarDays size={18}/> تعطیلی روز</button>}>
+    <Panel title="برنامهٔ پیش‌فرض مطب"><p>شنبه تا پنجشنبه، ساعت ۱۳ تا ۲۲ · مشاوره‌های حضوری ۳۰ دقیقه‌ای</p><p className="muted">جمعه‌ها تعطیل است. بازهٔ اختصاصی پزشک در هر روز جایگزین برنامهٔ پیش‌فرض همان روز می‌شود.</p>
       <DoctorField id={doctor} setId={setDoctor} self={self} all/></Panel>
     <Panel title="تقویم تعطیلات" actions={<><button className="icon-btn" aria-label="ماه قبل" onClick={() => setMonth(jalaliMonthStart(month, -1))}><ChevronRight size={20}/></button><strong>{monthLabel(month)}</strong><button className="icon-btn" aria-label="ماه بعد" onClick={() => setMonth(jalaliMonthStart(month, 1))}><ChevronLeft size={20}/></button></>}>
       <p className="muted">برای مشاهده یا افزودن بازه‌های تعطیلی، یک تاریخ را انتخاب کنید. هر روز می‌تواند چند تعطیلی ساعتی داشته باشد.</p>
@@ -256,8 +256,8 @@ export function Schedule() {
       }}><div className="form-grid">
         <label className="check"><input type="checkbox" checked={specific} onChange={(event) => setSpecific(event.target.checked)}/> فقط در یک تاریخ مشخص</label>
         {specific ? <DateField caption="تاریخ شمسی" name="specific" required/> : <Field label="روز هفته"><Select name="weekday" options={weekdays.map((title, index) => ({ value: String(index), title }))}/></Field>}
-        <Field label="آغاز ویزیت"><input name="start" type="time" defaultValue="15:00" required/></Field><Field label="پایان ویزیت"><input name="end" type="time" defaultValue="21:00" required/></Field>
-        <Field label="مدت هر نوبت (دقیقه)"><input name="duration" inputMode="numeric" defaultValue="۴۵" required/></Field><Field label="نوع مراجعه"><Select name="type" options={visitTypes}/></Field>
+        <Field label="آغاز مشاوره"><input name="start" type="time" defaultValue="15:00" required/></Field><Field label="پایان مشاوره"><input name="end" type="time" defaultValue="21:00" required/></Field>
+        <Field label="مدت هر مشاوره (دقیقه)"><input name="duration" inputMode="numeric" defaultValue="۴۵" required/></Field><Field label="نوع مراجعه"><Select name="type" options={visitTypes}/></Field>
         <Field label="شروع استراحت (اختیاری)"><input name="break_start" type="time"/></Field><Field label="پایان استراحت (اختیاری)"><input name="break_end" type="time"/></Field>
       </div></ActionForm>}
     </Panel>
@@ -268,7 +268,7 @@ export function Schedule() {
     {deleting && <Dialog title="حذف بازهٔ کاری" close={() => setDeleting(undefined)}><ActionForm button="تأیید حذف" run={async () => {
       await result(api.DELETE('/api/v1/appointments/schedule/{period_id}', { params: { path: { period_id: deleting } } })); await refresh(); setDeleting(undefined)
     }}/></Dialog>}
-    {removing && <Dialog title="حذف تعطیلی" close={() => setRemoving(undefined)}><p>این بازه دوباره طبق برنامهٔ کاری قابل رزرو می‌شود. نوبت‌های لغوشده بازگردانده نمی‌شوند.</p><ActionForm button="تأیید حذف" run={async () => {
+    {removing && <Dialog title="حذف تعطیلی" close={() => setRemoving(undefined)}><p>این بازه دوباره طبق برنامهٔ کاری قابل رزرو می‌شود. مشاوره‌های لغوشده بازگردانده نمی‌شوند.</p><ActionForm button="تأیید حذف" run={async () => {
       await result(api.DELETE('/api/v1/appointments/schedule/closures/{closure_id}', { params: { path: { closure_id: removing } } })); await refresh(); setRemoving(undefined)
     }}/></Dialog>}
     {modal && <Dialog title="تعطیل کردن روز کاری" close={() => setModal(false)}><DateField caption="تاریخ تعطیلی" name="day" initial={closure} onChange={setClosure} required/>
@@ -276,8 +276,8 @@ export function Schedule() {
       {!wholeDay && <div className="form-grid"><Field label="شروع تعطیلی"><input type="time" value={from} onChange={(event) => setFrom(event.target.value)} required/></Field>
         <Field label="پایان تعطیلی"><input type="time" value={to} onChange={(event) => setTo(event.target.value)} required/></Field>{from && to && !validRange && <p role="alert">پایان باید پس از شروع باشد.</p>}</div>}
       <p className="muted">{doctor ? `تعطیلی برای پزشک ${number(doctor)} اعمال می‌شود.` : 'تعطیلی برای همهٔ پزشکان اعمال می‌شود.'}</p>
-      {closure && validRange && <Load query={conflicts}>{(data) => <><Table headings={['نوبت‌های تحت تأثیر', 'ساعت']} rows={data.appointments.map((row) => ({ key: row.id, cells: [row.patient_name, time(row.starts_at)] }))} empty="هیچ نوبتی در این بازه تحت تأثیر نیست."/>
-        <ActionForm button="تأیید تعطیلی و لغو نوبت‌های فهرست" run={async (form) => {
+      {closure && validRange && <Load query={conflicts}>{(data) => <><Table headings={['مشاوره‌های تحت تأثیر', 'ساعت']} rows={data.appointments.map((row) => ({ key: row.id, cells: [row.patient_name, time(row.starts_at)] }))} empty="هیچ مشاوره‌ای در این بازه تحت تأثیر نیست."/>
+        <ActionForm button="تأیید تعطیلی و لغو مشاوره‌های فهرست" run={async (form) => {
           try {
             await result(api.POST('/api/v1/appointments/schedule/close-day', { body: { date: closure, calendar: 'gregorian', doctor_id: doctor || null,
               starts_at: wholeDay ? null : from, ends_at: wholeDay ? null : to, reason: str(form, 'reason'), appointment_ids: data.appointments.map((row) => row.id) } }))

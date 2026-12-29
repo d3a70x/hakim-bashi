@@ -109,9 +109,7 @@ def test_persian_documents_generate_pdf_bytes() -> None:
         paper_size="A5",
         patient_name="بیمار آزمایشی",
         record_number="HK-1405-0001",
-        doctor_name="پزشک آزمایشی",
         issued_on=date(2026, 3, 21),
-        prescription_number="RX-TEST",
         notes="راهنمای مصرف",
         items=[
             {
@@ -121,7 +119,10 @@ def test_persian_documents_generate_pdf_bytes() -> None:
                 "frequency": "روزی یک بار",
             }
         ],
-        recommendations=[{"category": "dietary", "text": "آب کافی"}],
+        recommendations=[
+            {"category": "dietary", "text": "آب کافی"},
+            {"category": "lifestyle", "text": "پیاده‌روی"},
+        ],
     )
     invoice = invoice_pdf(
         clinic_name="مطب طب سنتی حکیم باشی",
@@ -130,7 +131,6 @@ def test_persian_documents_generate_pdf_bytes() -> None:
         paper_size="A4",
         patient_name="بیمار آزمایشی",
         record_number="HK-1405-0001",
-        invoice_number="IN-TEST",
         issued_on=date(2026, 3, 21),
         items=[
             {"medication_name": "گیاه آزمایشی", "quantity": 1, "unit_price": 500, "line_total": 500}

@@ -44,7 +44,7 @@ class ProblemWrite(BaseModel):
 class RecommendationWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
     category: str = Field(min_length=1, max_length=32)
-    text: str = Field(min_length=1, max_length=1000)
+    text: str = Field(min_length=1)
     template_id: int | None = Field(default=None, gt=0)
 
 
@@ -130,7 +130,7 @@ class TemplateWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
     temperament: Temperament
     category: str = Field(min_length=1, max_length=32)
-    text: str = Field(min_length=1, max_length=1000)
+    text: str = Field(min_length=1)
     active: bool = True
 
 
@@ -138,7 +138,7 @@ class TemplatePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     temperament: Temperament | None = None
     category: str | None = Field(default=None, min_length=1, max_length=32)
-    text: str | None = Field(default=None, min_length=1, max_length=1000)
+    text: str | None = Field(default=None, min_length=1)
     active: bool | None = None
 
 

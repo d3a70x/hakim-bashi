@@ -215,6 +215,7 @@ dialog .booking-summary { position: static; }
 .print-document { display: grid; gap: .9rem; }
 .print-title { display: flex; justify-content: space-between; gap: .6rem; align-items: center; }
 .med-instructions { display: grid; gap: .2rem; white-space: pre-wrap; min-width: 8.5rem; }
+.prescription-recommendations li { white-space: pre-wrap; overflow-wrap: anywhere; }
 .print-only { display: none; }
 .auth-layout { min-height: 100dvh; display: grid; grid-template-columns: minmax(270px, 5fr) minmax(0, 7fr); }
 .auth-aside { position: sticky; top: 0; height: 100dvh; padding: clamp(1.15rem, 5vw, 4rem); color: #fcfcf1; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; isolation: isolate; background: radial-gradient(ellipse at 12% 0, #567361 0%, #3b5747 40%, #253d30 85%); }

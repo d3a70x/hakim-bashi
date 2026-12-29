@@ -17,19 +17,19 @@ export function PatientDashboard() {
     result(api.GET('/api/v1/appointments', { signal, params: { query: { limit: 50 } } })) })
   const visits = useQuery({ queryKey: ['patient', 'visits'], queryFn: visitsApi })
   const prescriptions = useQuery({ queryKey: ['patient', 'prescriptions'], queryFn: prescriptionsApi })
-  return <Page title={profile.data ? `سلام، ${profile.data.first_name}` : 'خانهٔ بیمار'} summary="نوبت‌ها، نسخه‌ها و سوابق پزشکی شما">
-    <section className="dashboard-hero patient-hero"><div><p>مطب طب سنتی حکیم باشی</p><h2>رزرو نوبت مراجعه</h2><Link to="/patient/appointments/book" className="btn hero-btn"><CalendarDays size={18}/> انتخاب تاریخ و ساعت</Link></div><CalendarDays className="hero-art" strokeWidth={0.75} aria-hidden="true"/></section>
-    <div className="quick-grid">{[['نوبت‌های من', '/patient/appointments', CalendarDays], ['سوابق ویزیت', '/patient/visits', HeartPulse],
+  return <Page title={profile.data ? `سلام، ${profile.data.first_name}` : 'خانهٔ بیمار'} summary="مشاوره‌ها، نسخه‌ها و سوابق پزشکی شما">
+    <section className="dashboard-hero patient-hero"><div><h2>رزرو مشاوره</h2><Link to="/patient/appointments/book" className="btn hero-btn"><CalendarDays size={18}/> انتخاب تاریخ و ساعت</Link></div><CalendarDays className="hero-art" strokeWidth={0.75} aria-hidden="true"/></section>
+    <div className="quick-grid">{[['مشاوره‌های من', '/patient/appointments', CalendarDays], ['سوابق مشاوره', '/patient/visits', HeartPulse],
       ['نسخه‌های من', '/patient/prescriptions', FileText], ['توصیه‌های پزشک', '/patient/recommendations', ClipboardList],
     ].map(([title, link, Icon]) => {
       const Graphic = Icon as typeof CalendarDays
       return <Link key={String(link)} to={String(link)} className="panel quick-link"><span className="metric-icon"><Graphic size={22}/></span>{String(title)}</Link>
     })}</div>
-    <div className="split-layout"><Panel title="نوبت بعدی"><Load query={appointments}>{({ items }) => {
+    <div className="split-layout"><Panel title="مشاوره بعدی"><Load query={appointments}>{({ items }) => {
       const next = items.filter((item) => ['PENDING', 'CONFIRMED', 'CHECKED_IN'].includes(item.status) && Date.parse(item.starts_at) > Date.now()).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0]
-      return next ? <><p><strong>{date(next.starts_at)} · {time(next.starts_at)}</strong></p><p>{next.doctor_name} · {label(next.visit_type)}</p><Badge value={next.status}/></> : <Empty text="نوبت آینده‌ای ندارید."/>
+      return next ? <><p><strong>{date(next.starts_at)} · {time(next.starts_at)}</strong></p><p>{next.doctor_name} · {label(next.visit_type)}</p><Badge value={next.status}/></> : <Empty text="مشاوره آینده‌ای ندارید."/>
     }}</Load></Panel>
-    <Panel title="آخرین ویزیت"><Load query={visits}>{(rows) => rows[0] ? <Link className="text-link" to={`/patient/visits/${rows[0].id}`}>{date(rows[0].visit_at)} · {rows[0].doctor_name}</Link> : <Empty text="ویزیتی ثبت نشده است."/>}</Load></Panel>
+    <Panel title="آخرین مشاوره"><Load query={visits}>{(rows) => rows[0] ? <Link className="text-link" to={`/patient/visits/${rows[0].id}`}>{date(rows[0].visit_at)} · {rows[0].doctor_name}</Link> : <Empty text="مشاوره‌ای ثبت نشده است."/>}</Load></Panel>
     <Panel title="آخرین نسخه"><Load query={prescriptions}>{(rows) => rows[0] ? <Link className="text-link" to={`/patient/prescriptions/${rows[0].id}`}>نسخهٔ {date(rows[0].created_at)}</Link> : <Empty text="نسخه‌ای برای نمایش وجود ندارد."/>}</Load></Panel>
     <Panel title="توصیه‌های پزشک"><Load query={visits}>{(rows) => <RecommendationsList rows={rows.flatMap((row) => row.treatment_recommendations).slice(0, 3)}/>}</Load>
       <Link to="/patient/recommendations" className="text-link">همهٔ توصیه‌ها</Link></Panel></div>
@@ -41,19 +41,19 @@ function RecommendationsList({ rows }: { rows: Record<string, string>[] }) {
 export function Visits({ mode = 'list' }: { mode?: 'list' | 'detail' | 'recommendations' }) {
   const id = Number(useParams().id)
   const query = useQuery({ queryKey: ['patient', 'visits'], queryFn: visitsApi })
-  return <Page title={mode === 'recommendations' ? 'توصیه‌های پزشک' : mode === 'detail' ? 'جزئیات ویزیت' : 'سوابق ویزیت'}>
+  return <Page title={mode === 'recommendations' ? 'توصیه‌های پزشک' : mode === 'detail' ? 'جزئیات مشاوره' : 'سوابق مشاوره'}>
     <Load query={query}>{(rows) => {
       if (mode === 'recommendations') return rows.some((row) => row.treatment_recommendations.length) ? rows.filter((row) => row.treatment_recommendations.length).map((row) =>
-        <Panel key={row.id} title={`توصیه‌های ویزیت ${date(row.visit_at)}`}><RecommendationsList rows={row.treatment_recommendations}/></Panel>) : <Empty/>
+        <Panel key={row.id} title={`توصیه‌های مشاوره ${date(row.visit_at)}`}><RecommendationsList rows={row.treatment_recommendations}/></Panel>) : <Empty/>
       if (mode === 'list') return rows.length ? <div className="card-list">{rows.map((row) => <Panel key={row.id} title={date(row.visit_at)}
-        actions={<Link className="text-link" to={`/patient/visits/${row.id}`}>جزئیات ویزیت</Link>}><p>{row.doctor_name} · {label(row.visit_type)}</p>{row.reason && <p>{row.reason}</p>}</Panel>)}</div> : <Empty/>
+        actions={<Link className="text-link" to={`/patient/visits/${row.id}`}>جزئیات مشاوره</Link>}><p>{row.doctor_name} · {label(row.visit_type)}</p>{row.reason && <p>{row.reason}</p>}</Panel>)}</div> : <Empty/>
       const row = rows.find((item) => item.id === id)
       return row ? <><Panel title={date(row.visit_at)}><dl className="details">
         {[['پزشک', row.doctor_name], ['نوع مراجعه', label(row.visit_type)], ['علت مراجعه', row.reason], ['علائم', row.symptoms],
           ['یافته‌ها', row.observations], ['مزاج', label(row.primary_temperament)], ['تشخیص پزشک', row.diagnosis],
           ['تاریخ پیگیری', date(row.follow_up_date)]].map(([key, value]) => <div key={String(key)}><dt>{key}</dt><dd>{Array.isArray(value) ? value.join('، ') : value || '—'}</dd></div>)}
       </dl></Panel><Panel title="توصیه‌های تأییدشده"><RecommendationsList rows={row.treatment_recommendations}/></Panel>
-      <Link className="btn secondary" to="/patient/prescriptions">مشاهدهٔ نسخه‌های من</Link></> : <Empty text="این ویزیت در سوابق شما موجود نیست."/>
+      <Link className="btn secondary" to="/patient/prescriptions">مشاهدهٔ نسخه‌های من</Link></> : <Empty text="این مشاوره در سوابق شما موجود نیست."/>
     }}</Load></Page>
 }
 export function PatientPrescriptions({ detail = false }: { detail?: boolean }) {
@@ -89,7 +89,7 @@ export function PatientProfile() {
     <Panel title="تنظیمات پیامک"><Load query={preferences}>{(data) => <ActionForm success="تنظیمات پیامک ذخیره شد." run={async (form) => {
       await result(api.PUT('/api/v1/patients/me/preferences', { body: { appointment_reminders: form.has('appointment'), prescription_updates: form.has('prescription') } }))
       await cache.invalidateQueries({ queryKey: ['patient', 'preferences'] })
-    }}><label className="check"><input name="appointment" type="checkbox" defaultChecked={data.appointment_reminders}/> یادآوری نوبت</label>
+    }}><label className="check"><input name="appointment" type="checkbox" defaultChecked={data.appointment_reminders}/> یادآوری مشاوره</label>
       <label className="check"><input name="prescription" type="checkbox" defaultChecked={data.prescription_updates}/> اطلاع‌رسانی نسخه</label></ActionForm>}</Load></Panel>
     <div className="split-layout"><Panel title="تغییر شماره ورود"><ActionForm key={String(verifying)} button={verifying ? 'تأیید شماره' : 'درخواست کد'} success={verifying ? undefined : 'شماره ورود تغییر کرد.'} run={async (form) => {
       if (verifying) {
@@ -107,6 +107,6 @@ export function PatientProfile() {
 }
 
 export function PatientBookingPage({ children }: { children: React.ReactNode }) {
-  return <Page title="رزرو نوبت" summary="نوع مراجعه، روز و ساعت مناسب را انتخاب کنید." actions={<Link className="btn secondary" to="/patient/appointments">نوبت‌های من</Link>}>{children}</Page>
+  return <Page title="رزرو مشاوره" summary="نوع مراجعه، روز و ساعت مناسب را انتخاب کنید." actions={<Link className="btn secondary" to="/patient/appointments">مشاوره‌های من</Link>}>{children}</Page>
 }
 export type PatientMedication = Schema<'PatientPrescriptionItemResponse'>
