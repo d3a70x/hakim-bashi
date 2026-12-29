@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -8,6 +8,8 @@ import { api, ApiError, result, session } from '../lib/api'
 import { ascii, mobile } from '../lib/format'
 import { ActionForm, Badge, ErrorState, Field, str } from '../components/ui'
 import { useIdentity } from '../components/session'
+import { requestOtp, resendDelay, type SentCode } from '../lib/otp'
+import { OtpVerification } from '../components/otp-verification'
 
 function Password({ name, autoComplete = 'new-password', minLength = 12 }: { name: string; autoComplete?: string; minLength?: number }) {
   const [visible, setVisible] = useState(false)
@@ -56,23 +58,44 @@ export function Login({ admin = false }: { admin?: boolean }) {
 }
 export function Register() {
   const navigate = useNavigate()
+  const [sent, setSent] = useState<SentCode>()
+  const [verify, setVerify] = useState(false)
+  const phoneInput = useRef<HTMLInputElement>(null)
+  async function sendCode(phone: string) {
+    await requestOtp('/api/v1/auth/patients/register/request', phone)
+    setSent({ mobile: phone, sentAt: Date.now() })
+  }
   return <div className="auth-card"><h1>ثبت‌نام</h1><p>پس از تأیید مطب می‌توانید وارد حساب خود شوید.</p>
-    <ActionForm button="ارسال درخواست عضویت" run={async (form) => {
+    <ActionForm button={verify ? 'تأیید و ثبت‌نام' : 'دریافت کد تأیید'} run={async (form) => {
       const phone = mobile(str(form, 'mobile'))
       if (!/^09\d{9}$/.test(phone) || form.get('password') !== form.get('password_confirmation')) {
         throw new ApiError(422, { errors: [{ location: [!/^09\d{9}$/.test(phone) ? 'mobile' : 'password'] }] })
       }
-      const response = await result(api.POST('/api/v1/auth/patients/register', { body: {
+      const details = {
         first_name: str(form, 'first_name'), last_name: str(form, 'last_name'), mobile: phone,
         referrer_name: str(form, 'referrer_name') || null,
         password: String(form.get('password')), password_confirmation: String(form.get('password_confirmation')),
-      } }))
-      navigate('/registration-status', { replace: true, state: { status: response.user.status } })
+      }
+      if (verify) {
+        const response = await result(api.POST('/api/v1/auth/patients/register', {
+          body: { ...details, code: str(form, 'code') },
+        }))
+        navigate('/registration-status', { replace: true, state: { status: response.user.status } })
+      } else {
+        if (sent?.mobile !== phone || Date.now() - sent.sentAt >= resendDelay) await sendCode(phone)
+        setVerify(true)
+      }
     }}>
-      <div className="form-grid"><Field label="نام"><input name="first_name" required maxLength={100} autoComplete="given-name"/></Field><Field label="نام خانوادگی"><input name="last_name" required maxLength={100} autoComplete="family-name"/></Field></div>
-      <Field label="شماره تلفن همراه"><input name="mobile" dir="ltr" inputMode="tel" autoComplete="tel" required/></Field>
-      <Field label="نام معرف"><input name="referrer_name" maxLength={200}/></Field>
-      <Field label="رمز عبور"><Password name="password" minLength={1}/></Field><Field label="تکرار رمز عبور"><Password name="password_confirmation" minLength={1}/></Field>
+      <div className="fields otp-details" hidden={verify}>
+        <div className="form-grid"><Field label="نام"><input name="first_name" required maxLength={100} autoComplete="given-name"/></Field><Field label="نام خانوادگی"><input name="last_name" required maxLength={100} autoComplete="family-name"/></Field></div>
+        <Field label="شماره تلفن همراه"><input ref={phoneInput} name="mobile" dir="ltr" inputMode="tel" autoComplete="tel" required/></Field>
+        <Field label="نام معرف"><input name="referrer_name" maxLength={200}/></Field>
+        <Field label="رمز عبور"><Password name="password" minLength={1}/></Field><Field label="تکرار رمز عبور"><Password name="password_confirmation" minLength={1}/></Field>
+      </div>
+      {verify && sent && <OtpVerification sent={sent} resend={() => sendCode(sent.mobile)} changeNumber={() => {
+        setVerify(false)
+        requestAnimationFrame(() => phoneInput.current?.focus())
+      }}/>}
     </ActionForm><div className="auth-links"><Link to="/login">بازگشت به ورود</Link></div></div>
 }
 export function RegistrationStatus() {
@@ -85,9 +108,12 @@ export function RegistrationStatus() {
 export function Recovery({ reset = false }: { reset?: boolean }) {
   const navigate = useNavigate()
   const { state } = useLocation()
-  return <div className="auth-card"><h1>{reset ? 'تنظیم رمز عبور جدید' : 'بازیابی رمز عبور'}</h1><p>{reset ? 'کد پیامک‌شده و رمز جدید را وارد کنید.' : 'شماره تلفن حساب خود را وارد کنید.'}</p>
-    <ActionForm button={reset ? 'ثبت رمز جدید' : 'درخواست کد'} run={async (form) => {
-      const phone = mobile(str(form, 'mobile'))
+  const sent = state as SentCode | null
+  if (reset && !sent?.mobile) return <Navigate to="/forgot-password" replace/>
+  return <div className="auth-card"><h1>{reset ? 'تنظیم رمز عبور جدید' : 'بازیابی رمز عبور'}</h1>
+    {!reset && <p>شماره تلفن حساب خود را وارد کنید.</p>}
+    <ActionForm key={reset ? 'reset' : 'request'} button={reset ? 'ثبت رمز جدید' : 'دریافت کد تأیید'} run={async (form) => {
+      const phone = reset && sent ? sent.mobile : mobile(str(form, 'mobile'))
       if (!/^09\d{9}$/.test(phone)) throw new ApiError(422, { errors: [{ location: ['mobile'] }] })
       if (reset) {
         await result(api.POST('/api/v1/auth/recovery/complete', { body: {
@@ -95,11 +121,22 @@ export function Recovery({ reset = false }: { reset?: boolean }) {
         } }))
         navigate('/login', { replace: true })
       } else {
-        await result(api.POST('/api/v1/auth/recovery/request', { body: { mobile: phone } }))
-        navigate('/reset-password', { state: { mobile: phone } })
+        if (sent?.mobile === phone && Date.now() - sent.sentAt < resendDelay) {
+          navigate('/reset-password', { state: sent })
+        } else {
+          await requestOtp('/api/v1/auth/recovery/request', phone)
+          navigate('/reset-password', { state: { mobile: phone, sentAt: Date.now() } satisfies SentCode })
+        }
       }
     }}>
-      <Field label="شماره تلفن همراه"><input name="mobile" dir="ltr" inputMode="tel" required defaultValue={(state as { mobile?: string } | null)?.mobile}/></Field>
-      {reset && <><Field label="کد تأیید"><input name="code" dir="ltr" inputMode="numeric" minLength={6} maxLength={6} required autoComplete="one-time-code"/></Field><Field label="رمز عبور جدید"><Password name="password"/></Field></>}
-    </ActionForm><div className="auth-links"><Link to="/login">بازگشت به ورود</Link>{reset && <Link to="/forgot-password">درخواست دوبارهٔ کد</Link>}</div></div>
+      {reset && sent ? <>
+        <OtpVerification sent={sent}
+          resend={async () => {
+            await requestOtp('/api/v1/auth/recovery/request', sent.mobile)
+            navigate('/reset-password', { replace: true, state: { ...sent, sentAt: Date.now() } satisfies SentCode })
+          }}
+          changeNumber={() => navigate('/forgot-password', { state: sent })}/>
+        <Field label="رمز عبور جدید"><Password name="password"/></Field>
+      </> : <Field label="شماره تلفن همراه"><input name="mobile" dir="ltr" inputMode="tel" autoComplete="tel" required defaultValue={sent?.mobile}/></Field>}
+    </ActionForm><div className="auth-links"><Link to="/login">بازگشت به ورود</Link></div></div>
 }

@@ -50,9 +50,10 @@ class Settings(BaseSettings):
     access_token_minutes: Annotated[int, Field(ge=1, le=60)] = 15
     refresh_token_days: Annotated[int, Field(ge=1, le=90)] = 30
     password_reset_otp_minutes: Annotated[int, Field(ge=1, le=30)] = 5
-    sms_mode: Literal["mock", "webhook"] = "mock"
+    sms_mode: Literal["mock", "webhook", "smsir"] = "mock"
     sms_webhook_url: str | None = None
     sms_api_token: SecretStr | None = None
+    sms_template_id: Annotated[int | None, Field(gt=0)] = None
 
     @field_validator("api_prefix")
     @classmethod
@@ -97,6 +98,8 @@ class Settings(BaseSettings):
             self.sms_webhook_url is None or self.sms_api_token is None
         ):
             raise ValueError("SMS_WEBHOOK_URL and SMS_API_TOKEN are required for webhook SMS")
+        if self.sms_mode == "smsir" and (not self.sms_api_token or not self.sms_template_id):
+            raise ValueError("SMS_API_TOKEN and SMS_TEMPLATE_ID are required for sms.ir")
         return self
 
 

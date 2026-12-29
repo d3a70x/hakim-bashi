@@ -102,6 +102,10 @@ class OrderCreate(Input):
         return value
 
 
+class CheckoutOrder(OrderCreate):
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
 class PaymentConfirmation(Input):
     reference: str = Field(min_length=1, max_length=120)
 

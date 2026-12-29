@@ -22,6 +22,7 @@ from app.core.exceptions import (
     ConflictError,
     NotFoundError,
     RateLimitError,
+    SmsDeliveryError,
 )
 
 PROBLEM_MEDIA_TYPE = "application/problem+json"
@@ -33,6 +34,7 @@ _APPLICATION_STATUS: dict[type[ApplicationError], int] = {
     AuthenticationError: 401,
     AuthorizationError: 403,
     RateLimitError: 429,
+    SmsDeliveryError: 503,
 }
 
 

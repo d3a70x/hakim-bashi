@@ -106,21 +106,28 @@ async def test_catalog_and_fulfillment(clinic_database: tuple[Settings, Path]) -
             "phone": "۰۹۱۲۳۴۵۶۷۸۹",
             "address": "تهران",
             "items": [{"product_id": first["id"], "quantity": 2}],
+            "code": "123456",
         }
+        assert (
+            await client.post(f"{public}/orders/verify/request", json={"mobile": "09123456789"})
+        ).status_code == 202
+        assert (
+            await client.post(f"{public}/orders", json={**order_body, "code": "999999"})
+        ).status_code == 401
         assert (
             await client.post(
                 f"{public}/orders",
                 json={**order_body, "items": [{"product_id": hidden["id"], "quantity": 1}]},
             )
         ).status_code == 409
-        order = await client.post(f"{public}/orders", json=order_body)
+        key = {"Idempotency-Key": "c78648cf-3c72-4d24-8b48-4e299dacfb26"}
+        order = await client.post(f"{public}/orders", headers=key, json=order_body)
         assert order.status_code == 201, order.text
+        assert (await client.post(f"{public}/orders", json=order_body)).status_code == 401
         receipt = order.json()
         assert receipt["total"] == 240000 and receipt["status"] == "AWAITING_PAYMENT"
-        key = {"Idempotency-Key": "c78648cf-3c72-4d24-8b48-4e299dacfb26"}
-        keyed = await client.post(f"{public}/orders", headers=key, json=order_body)
         retry = await client.post(f"{public}/orders", headers=key, json=order_body)
-        assert keyed.json()["id"] == retry.json()["id"]
+        assert receipt["id"] == retry.json()["id"]
         assert (
             await client.post(
                 f"{public}/orders", headers=key, json={**order_body, "address": "شیراز"}

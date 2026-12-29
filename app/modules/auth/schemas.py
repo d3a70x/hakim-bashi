@@ -14,6 +14,7 @@ class PatientRegistration(BaseModel):
     referrer_name: str | None = Field(default=None, max_length=200)
     password: SecretStr = Field(min_length=1, max_length=200)
     password_confirmation: SecretStr = Field(min_length=1, max_length=200)
+    code: str = Field(pattern=r"^[0-9]{6}$")
 
     @field_validator("first_name", "last_name")
     @classmethod

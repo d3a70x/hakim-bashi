@@ -24,6 +24,14 @@ from app.modules.auth.schemas import (
 router = APIRouter(prefix="/auth")
 
 
+@router.post("/patients/register/request", tags=["User Auth"], status_code=202)
+async def request_registration(
+    payload: RecoveryRequest, service: AuthServiceDependency
+) -> dict[str, str]:
+    await service.request_registration(payload.mobile)
+    return {"message": "Verification code sent."}
+
+
 def public_user(user: UserRecord) -> UserPublic:
     return UserPublic(
         id=user.id,

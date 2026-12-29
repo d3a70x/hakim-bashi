@@ -44,6 +44,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/patients/register/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Registration */
+        post: operations["request_registration_api_v1_auth_patients_register_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/admin/login": {
         parameters: {
             query?: never;
@@ -1481,6 +1498,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shop/orders/verify/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Checkout Code */
+        post: operations["request_checkout_code_api_v1_shop_orders_verify_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shop/orders": {
         parameters: {
             query?: never;
@@ -1923,6 +1957,21 @@ export interface components {
              * @default true
              */
             active: boolean;
+        };
+        /** CheckoutOrder */
+        CheckoutOrder: {
+            /** First Name */
+            first_name: string;
+            /** Last Name */
+            last_name: string;
+            /** Phone */
+            phone: string;
+            /** Address */
+            address: string;
+            /** Items */
+            items: components["schemas"]["OrderLineCreate"][];
+            /** Code */
+            code: string;
         };
         /** ClinicSettingsPatch */
         ClinicSettingsPatch: {
@@ -2419,19 +2468,6 @@ export interface components {
             /** Code */
             code: string;
         };
-        /** OrderCreate */
-        OrderCreate: {
-            /** First Name */
-            first_name: string;
-            /** Last Name */
-            last_name: string;
-            /** Phone */
-            phone: string;
-            /** Address */
-            address: string;
-            /** Items */
-            items: components["schemas"]["OrderLineCreate"][];
-        };
         /** OrderLineCreate */
         OrderLineCreate: {
             /** Product Id */
@@ -2723,6 +2759,8 @@ export interface components {
              * Format: password
              */
             password_confirmation: string;
+            /** Code */
+            code: string;
         };
         /** PaymentConfirmation */
         PaymentConfirmation: {
@@ -3333,6 +3371,63 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    request_registration_api_v1_auth_patients_register_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9939,6 +10034,61 @@ export interface operations {
             };
         };
     };
+    request_checkout_code_api_v1_shop_orders_verify_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail: string;
+                        /** Instance */
+                        instance: string;
+                        /** Code */
+                        code: string;
+                        /** Request Id */
+                        request_id?: string | null;
+                        /** Errors */
+                        errors?: {
+                            [key: string]: string | (string | number)[];
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
     create_guest_order_api_v1_shop_orders_post: {
         parameters: {
             query?: never;
@@ -9950,7 +10100,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OrderCreate"];
+                "application/json": components["schemas"]["CheckoutOrder"];
             };
         };
         responses: {

@@ -47,3 +47,7 @@ class RateLimitError(ApplicationError):
     """The caller exceeded an authentication or notification rate limit."""
 
     code = "RATE_LIMITED"
+
+
+class SmsDeliveryError(ApplicationError):
+    code = "SMS_DELIVERY_FAILED"

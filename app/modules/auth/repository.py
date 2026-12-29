@@ -10,7 +10,9 @@ class AuthRepository:
     async def delete_patient(self, user: UserRecord, identifier_hash: str | None) -> None:
         await OtpChallenge.filter(purpose=f"mobile-change-{user.id}").delete()
         if user.mobile:
-            await OtpChallenge.filter(mobile=user.mobile, purpose="password-recovery").delete()
+            await OtpChallenge.filter(
+                mobile=user.mobile, purpose__in=("password-recovery", "registration")
+            ).delete()
         if identifier_hash is not None:
             await LoginAttempt.filter(identifier_hash=identifier_hash).delete()
         await user.delete()
@@ -65,6 +67,14 @@ class AuthRepository:
         return (
             await OtpChallenge.filter(mobile=mobile, purpose=purpose)
             .order_by("-created_at")
+            .first()
+        )
+
+    async def lock_latest_challenge(self, mobile: str, purpose: str) -> OtpChallenge | None:
+        return (
+            await OtpChallenge.filter(mobile=mobile, purpose=purpose)
+            .order_by("-created_at", "-id")
+            .select_for_update()
             .first()
         )
 

@@ -19,6 +19,8 @@ const messages: Record<string, string> = {
   'The appointment time is no longer available.': 'این ساعت دیگر آزاد نیست. ساعت دیگری انتخاب کنید.',
   'No active medical record is linked to this account.': 'هنوز پروندهٔ فعالی به حساب شما متصل نشده است.',
   'The verification code is invalid or expired.': 'کد تأیید اشتباه است یا اعتبار آن پایان یافته است.',
+  'Wait before requesting another verification code.': 'برای ارسال دوبارهٔ کد کمی صبر کنید.',
+  'ارسال پیامک ممکن نشد. دوباره تلاش کنید.': 'ارسال پیامک ممکن نشد. دوباره تلاش کنید.',
   'An account already exists for this mobile number.': 'برای این شماره قبلاً حساب ساخته شده است.',
   'Current password is incorrect.': 'رمز عبور فعلی درست نیست.',
   'New password must be different.': 'رمز جدید باید با رمز فعلی متفاوت باشد.',
@@ -111,7 +113,7 @@ export const session = {
   },
 }
 const anonymous = new Set(['/auth/admin/login', '/auth/patients/login', '/auth/patients/register',
-  '/auth/recovery/request', '/auth/recovery/complete'])
+  '/auth/patients/register/request', '/auth/recovery/request', '/auth/recovery/complete', '/shop/orders/verify/request'])
 function renew() {
   if (refreshing) return refreshing
   const token = refresh

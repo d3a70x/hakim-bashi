@@ -64,6 +64,24 @@ async def test_patient_books_clinic_calendar_without_a_named_doctor(
             },
         )
         admin_headers = {"Authorization": f"Bearer {admin.json()['access_token']}"}
+        assert (
+            await client.post(
+                "/api/v1/auth/patients/register/request", json={"mobile": "09123456789"}
+            )
+        ).status_code == 202
+        assert (
+            await client.post(
+                "/api/v1/auth/patients/register",
+                json={
+                    "first_name": "بیمار",
+                    "last_name": "رزرو",
+                    "mobile": "09123456789",
+                    "password": "test",
+                    "password_confirmation": "test",
+                    "code": "999999",
+                },
+            )
+        ).status_code == 401
         registration = await client.post(
             "/api/v1/auth/patients/register",
             json={
@@ -72,6 +90,7 @@ async def test_patient_books_clinic_calendar_without_a_named_doctor(
                 "mobile": "09123456789",
                 "password": "patient-test-password-2026",
                 "password_confirmation": "patient-test-password-2026",
+                "code": "123456",
             },
         )
         assert registration.status_code == 201, registration.text
@@ -349,7 +368,8 @@ def clinic_app(settings: Settings):
 
 
 @pytest.fixture
-def clinic_database(tmp_path: Path) -> tuple[Settings, Path]:
+def clinic_database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Settings, Path]:
+    monkeypatch.setattr("app.modules.auth.service.new_otp", lambda: "123456")
     database_path = tmp_path / "clinic.sqlite3"
     url = f"sqlite://{database_path}"
     env = {
@@ -393,6 +413,7 @@ def clinic_database(tmp_path: Path) -> tuple[Settings, Path]:
         database_enabled=True,
         database_url=SecretStr(url),
         auth_token_secret=SecretStr("local-test-secret-012345678901234567890123456789"),
+        sms_mode="mock",
     )
     return settings, database_path
 
@@ -413,6 +434,11 @@ async def test_patient_registration_approval_and_record_ownership(
         accounts = await client.get("/api/v1/patients/accounts", headers=admin_headers)
         assert accounts.status_code == 200, accounts.text
 
+        assert (
+            await client.post(
+                "/api/v1/auth/patients/register/request", json={"mobile": "09123456789"}
+            )
+        ).status_code == 202
         registration = await client.post(
             "/api/v1/auth/patients/register",
             json={
@@ -421,6 +447,7 @@ async def test_patient_registration_approval_and_record_ownership(
                 "mobile": "\u06f0\u06f9\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9",
                 "password": "patient-test-password-2026",
                 "password_confirmation": "patient-test-password-2026",
+                "code": "123456",
             },
         )
         assert registration.status_code == 201, registration.text
@@ -614,6 +641,9 @@ async def test_password_recovery_rate_limit_otp_and_session_revocation(
             del mobile
             self.messages.append(message)
 
+        async def send_code(self, mobile: str, code: str) -> None:
+            await self.send(mobile, f"Code: {code}")
+
     sms = CaptureSms()
 
     async def auth_service_override() -> AuthService:
@@ -626,6 +656,11 @@ async def test_password_recovery_rate_limit_otp_and_session_revocation(
             json={"username": "rootadmin", "password": "test-admin-password-2026"},
         )
         admin_headers = {"Authorization": f"Bearer {admin.json()['access_token']}"}
+        assert (
+            await client.post(
+                "/api/v1/auth/patients/register/request", json={"mobile": "09130000000"}
+            )
+        ).status_code == 202
         registration = await client.post(
             "/api/v1/auth/patients/register",
             json={
@@ -634,6 +669,7 @@ async def test_password_recovery_rate_limit_otp_and_session_revocation(
                 "mobile": "09130000000",
                 "password": "patient-recovery-password-2026",
                 "password_confirmation": "patient-recovery-password-2026",
+                "code": "123456",
             },
         )
         assert registration.status_code == 201, registration.text

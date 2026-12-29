@@ -1,5 +1,6 @@
 """Authentication workflows and account-state enforcement."""
 
+import hmac
 import re
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
@@ -68,17 +69,60 @@ class AuthService:
             raise BusinessRuleError("Password confirmation does not match.")
         if await self.repository.has_mobile(mobile):
             raise ConflictError("An account already exists for this mobile number.")
-        return await self.repository.create_patient(
-            {
-                "mobile": mobile,
-                "password_hash": hash_password(payload.password.get_secret_value()),
-                "first_name": payload.first_name,
-                "last_name": payload.last_name,
-                "referrer_name": payload.referrer_name,
-                "role": Role.PATIENT,
-                "status": AccountStatus.PENDING,
-            }
+        async with self.transaction():
+            if await self.consume_code(mobile, "registration", payload.code):
+                return await self.repository.create_patient(
+                    {
+                        "mobile": mobile,
+                        "password_hash": hash_password(payload.password.get_secret_value()),
+                        "first_name": payload.first_name,
+                        "last_name": payload.last_name,
+                        "referrer_name": payload.referrer_name,
+                        "role": Role.PATIENT,
+                        "status": AccountStatus.PENDING,
+                    }
+                )
+        raise AuthenticationError("The verification code is invalid or expired.")
+
+    async def request_code(self, mobile_value: str, purpose: str) -> None:
+        mobile = normalize_iranian_mobile(mobile_value)
+        latest = await self.repository.latest_challenge(mobile, purpose)
+        if latest is not None and datetime.now(UTC) - _utc(latest.created_at) < timedelta(
+            seconds=60
+        ):
+            raise RateLimitError("Wait before requesting another verification code.")
+        code = new_otp()
+        await self.repository.create_challenge(
+            mobile,
+            purpose,
+            otp_digest(mobile, code, self.settings),
+            datetime.now(UTC) + timedelta(minutes=self.settings.password_reset_otp_minutes),
         )
+        await self.sms.send_code(mobile, code)
+
+    async def consume_code(self, mobile: str, purpose: str, code: str) -> bool:
+        # Caller holds a transaction and commits failed attempts before raising.
+        challenge = await self.repository.lock_latest_challenge(mobile, purpose)
+        if (
+            challenge is None
+            or challenge.consumed_at is not None
+            or _utc(challenge.expires_at) <= datetime.now(UTC)
+            or challenge.attempts >= 5
+        ):
+            return False
+        if not hmac.compare_digest(challenge.code_hash, otp_digest(mobile, code, self.settings)):
+            challenge.attempts += 1
+            await challenge.save(update_fields=("attempts",))
+            return False
+        challenge.consumed_at = datetime.now(UTC)
+        await challenge.save(update_fields=("consumed_at",))
+        return True
+
+    async def request_registration(self, mobile_value: str) -> None:
+        mobile = normalize_iranian_mobile(mobile_value)
+        if await self.repository.has_mobile(mobile):
+            raise ConflictError("An account already exists for this mobile number.")
+        await self.request_code(mobile, "registration")
 
     async def login(self, identifier: str, password: str, *, admin: bool) -> TokenPair:
         identifier = identifier.strip() if admin else normalize_iranian_mobile(identifier)
@@ -146,40 +190,18 @@ class AuthService:
         user = await self.repository.find_recovery_account(mobile)
         if user is None or user.status != AccountStatus.APPROVED or not user.active:
             return
-        latest = await self.repository.latest_challenge(mobile, "password-recovery")
-        if latest is not None and datetime.now(UTC) - _utc(latest.created_at) < timedelta(
-            seconds=60
-        ):
-            raise RateLimitError("Wait before requesting another verification code.")
-        code = new_otp()
-        await self.repository.create_challenge(
-            mobile,
-            "password-recovery",
-            otp_digest(mobile, code, self.settings),
-            datetime.now(UTC) + timedelta(minutes=self.settings.password_reset_otp_minutes),
-        )
-        await self.sms.send(mobile, f"Hakim Bashi verification code: {code}")
+        await self.request_code(mobile, "password-recovery")
 
     async def complete_recovery(self, mobile_value: str, code: str, new_password: str) -> None:
         mobile = normalize_iranian_mobile(mobile_value)
-        challenge = await self.repository.latest_unconsumed_challenge(mobile, "password-recovery")
-        user = await self.repository.find_recovery_account(mobile)
-        if (
-            challenge is None
-            or user is None
-            or _utc(challenge.expires_at) <= datetime.now(UTC)
-            or challenge.code_hash != otp_digest(mobile, code, self.settings)
-            or challenge.attempts >= 5
-        ):
-            if challenge is not None and challenge.consumed_at is None:
-                challenge.attempts += 1
-                await challenge.save(update_fields=("attempts",))
-            raise AuthenticationError("The verification code is invalid or expired.")
-        challenge.consumed_at = datetime.now(UTC)
-        await challenge.save(update_fields=("consumed_at",))
-        user.password_hash = hash_password(new_password)
-        await user.save(update_fields=("password_hash", "updated_at"))
-        await self.repository.revoke_sessions(user.id)
+        async with self.transaction():
+            user = await self.repository.find_recovery_account(mobile)
+            if user is not None and await self.consume_code(mobile, "password-recovery", code):
+                user.password_hash = hash_password(new_password)
+                await user.save(update_fields=("password_hash", "updated_at"))
+                await self.repository.revoke_sessions(user.id)
+                return
+        raise AuthenticationError("The verification code is invalid or expired.")
 
     async def start_mobile_change(self, user: UserRecord, mobile_value: str) -> None:
         mobile = normalize_iranian_mobile(mobile_value)
@@ -200,7 +222,7 @@ class AuthService:
             otp_digest(mobile, code, self.settings),
             datetime.now(UTC) + timedelta(minutes=self.settings.password_reset_otp_minutes),
         )
-        await self.sms.send(mobile, f"Hakim Bashi verification code: {code}")
+        await self.sms.send_code(mobile, code)
 
     async def complete_mobile_change(self, user: UserRecord, code: str) -> None:
         purpose = f"mobile-change-{user.id}"

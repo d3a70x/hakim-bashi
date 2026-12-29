@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 import { Field, str } from '../components/ui'
 import { ascii, number, toman } from '../lib/format'
 import { apiPrefix } from '../lib/config'
+import { requestOtp, resendDelay, type SentCode } from '../lib/otp'
+import { OtpVerification } from '../components/otp-verification'
 import { useShopCart } from './shop'
 
 function OrderSteps({ active }: { active: number }) {
@@ -91,13 +93,21 @@ export function ShopCheckout() {
   const [receipt, setReceipt] = useState<{ id: number; total: number }>()
   const [busy, setBusy] = useState(false)
   const [submitError, setSubmitError] = useState('')
+  const [sent, setSent] = useState<SentCode>()
+  const [verify, setVerify] = useState(false)
   const retryKey = useRef<{ body: string; key: string } | undefined>(undefined)
   const paymentPreview = Boolean(receipt)
   const [errors, setErrors] = useState<Partial<Record<CheckoutField, string>>>({})
   const paymentHeading = useRef<HTMLHeadingElement>(null)
+  const phoneInput = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (paymentPreview) paymentHeading.current?.focus()
   }, [paymentPreview])
+
+  async function sendCode(phone: string) {
+    await requestOtp('/api/v1/shop/orders/verify/request', phone)
+    setSent({ mobile: phone, sentAt: Date.now() })
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -107,7 +117,7 @@ export function ShopCheckout() {
     const nextErrors: typeof errors = {}
     if (!str(values, 'firstName')) nextErrors.firstName = 'نام را وارد کنید.'
     if (!str(values, 'lastName')) nextErrors.lastName = 'نام خانوادگی را وارد کنید.'
-    if (!/^\+?[0-9]{7,15}$/.test(phone)) nextErrors.phone = 'شماره تماس معتبر وارد کنید.'
+    if (!/^09[0-9]{9}$/.test(phone)) nextErrors.phone = 'شماره همراه ۱۱ رقمی معتبر وارد کنید.'
     if (!str(values, 'address')) nextErrors.address = 'نشانی ارسال را وارد کنید.'
     setErrors(nextErrors)
     const invalid = Object.keys(nextErrors)[0]
@@ -126,11 +136,22 @@ export function ShopCheckout() {
     setBusy(true)
     setSubmitError('')
     try {
+      if (!verify) {
+        if (sent?.mobile !== phone || Date.now() - sent.sentAt >= resendDelay) await sendCode(phone)
+        setVerify(true)
+        return
+      }
+      const code = ascii(str(values, 'code'))
+      if (!/^[0-9]{6}$/.test(code)) {
+        setSubmitError('کد تأیید ۶ رقمی را وارد کنید.')
+        return
+      }
       const response = await fetch(`${apiPrefix}/shop/orders`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': retryKey.current.key }, body,
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': retryKey.current.key },
+        body: JSON.stringify({ ...JSON.parse(body), code }),
       })
       if (!response.ok) {
-        setSubmitError(response.status === 409
+        setSubmitError(response.status === 401 ? 'کد تأیید اشتباه است یا اعتبار آن پایان یافته است.' : response.status === 409
           ? 'موجودی یا وضعیت محصولات تغییر کرده است. سبد خرید را دوباره بررسی کنید.'
           : 'ثبت سفارش ممکن نشد. اطلاعات را بررسی و دوباره تلاش کنید.')
         return
@@ -139,8 +160,8 @@ export function ShopCheckout() {
       setReceipt(result)
       clearCart()
       retryKey.current = undefined
-    } catch {
-      setSubmitError('ارتباط برقرار نشد. برای پیگیری همین سفارش دوباره تلاش کنید.')
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'ارتباط برقرار نشد. دوباره تلاش کنید.')
     } finally {
       setBusy(false)
     }
@@ -150,8 +171,8 @@ export function ShopCheckout() {
     <OrderSteps active={paymentPreview ? 2 : 1}/>
     <div className="shop-order-heading">
       <div>
-        <h1 ref={paymentHeading} tabIndex={paymentPreview ? -1 : undefined}>{paymentPreview ? 'تأیید سفارش' : 'اطلاعات ارسال'}</h1>
-        {!paymentPreview && <p>برای ادامهٔ خرید، مشخصات گیرنده را وارد کنید.</p>}
+        <h1 ref={paymentHeading} tabIndex={paymentPreview ? -1 : undefined}>{paymentPreview ? 'تأیید سفارش' : verify ? 'تأیید اطلاعات ارسال' : 'اطلاعات ارسال'}</h1>
+        {!paymentPreview && !verify && <p>برای ادامهٔ خرید، مشخصات گیرنده را وارد کنید.</p>}
       </div>
       <Link className="shop-back" to="/shop/cart"><ArrowRight size={17} aria-hidden="true"/> بازگشت به سبد</Link>
     </div>
@@ -162,26 +183,37 @@ export function ShopCheckout() {
       <Link className="clinic-cta clinic-cta-dark" to="/shop">بازگشت به فروشگاه</Link>
     </div> : count ? <div className="shop-order-layout">
       <div className="shop-order-panel shop-checkout-panel">
-        <div hidden={paymentPreview}>
-          <form id="shop-guest-checkout" className="form" onSubmit={submit} noValidate onChange={(event) => {
-            const field: EventTarget = event.target
-            if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return
-            const name = field.name as CheckoutField
-            if (errors[name]) setErrors((current) => ({ ...current, [name]: undefined }))
-          }}>
+        <form id="shop-guest-checkout" className="form" onSubmit={submit} noValidate onChange={(event) => {
+          const field = event.target
+          if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return
+          const name = field.name as CheckoutField
+          if (field.name === 'code') setSubmitError('')
+          if (errors[name]) setErrors((current) => ({ ...current, [name]: undefined }))
+        }}>
+          <fieldset className="fields otp-details" hidden={verify} disabled={busy}>
             <div className="form-grid">
               <Field label="نام" error={errors.firstName}><input name="firstName" required autoComplete="given-name" aria-invalid={Boolean(errors.firstName)}/></Field>
               <Field label="نام خانوادگی" error={errors.lastName}><input name="lastName" required autoComplete="family-name" aria-invalid={Boolean(errors.lastName)}/></Field>
             </div>
-            <Field label="شماره تماس" error={errors.phone}><input name="phone" type="tel" dir="ltr" autoComplete="tel" placeholder="۰۹xxxxxxxxx" required aria-invalid={Boolean(errors.phone)}/></Field>
+            <Field label="شماره تماس" error={errors.phone}><input ref={phoneInput} name="phone" type="tel" dir="ltr" autoComplete="tel" placeholder="۰۹xxxxxxxxx" required aria-invalid={Boolean(errors.phone)}/></Field>
             <Field label="نشانی کامل ارسال" error={errors.address}><textarea name="address" autoComplete="street-address" rows={4} required aria-invalid={Boolean(errors.address)}/></Field>
-          </form>
-        </div>
-        {submitError && <p role="alert">{submitError}</p>}
+          </fieldset>
+          {verify && sent && <fieldset className="fields" disabled={busy}>
+            <OtpVerification sent={sent} resend={() => sendCode(sent.mobile)} changeNumber={() => {
+              setSubmitError('')
+              setVerify(false)
+              requestAnimationFrame(() => phoneInput.current?.focus())
+            }}/>
+          </fieldset>}
+          {submitError && <p className="notice error" role="alert">{submitError}</p>}
+          {verify && <button className="clinic-cta clinic-cta-dark wide" type="submit" disabled={busy}>
+            {busy ? 'در حال تأیید…' : 'تأیید و ادامه خرید'} <ArrowLeft size={18} aria-hidden="true"/>
+          </button>}
+        </form>
       </div>
       <OrderSummary showItems>
-        {!paymentPreview && <button className="clinic-cta clinic-cta-dark wide" type="submit" form="shop-guest-checkout" disabled={busy}>
-          {busy ? 'در حال ثبت…' : 'ثبت سفارش'} <ArrowLeft size={18} aria-hidden="true"/>
+        {!verify && <button className="clinic-cta clinic-cta-dark wide" type="submit" form="shop-guest-checkout" disabled={busy}>
+          {busy ? 'در حال ارسال کد…' : 'دریافت کد تأیید'} <ArrowLeft size={18} aria-hidden="true"/>
         </button>}
       </OrderSummary>
     </div> : <EmptyCart/>}

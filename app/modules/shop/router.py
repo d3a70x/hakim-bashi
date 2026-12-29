@@ -5,14 +5,18 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import AuthenticationError, NotFoundError
 from app.modules.auth.dependencies import require_roles
+from app.modules.auth.dependencies_provider import AuthServiceDependency
 from app.modules.auth.models import Role, UserRecord
+from app.modules.auth.schemas import RecoveryRequest
+from app.modules.auth.service import normalize_iranian_mobile
 from app.modules.shop.dependencies import ShopServiceDependency
 from app.modules.shop.models import OrderStatus, Product
 from app.modules.shop.schemas import (
     CategoryResponse,
     CategoryWrite,
+    CheckoutOrder,
     OrderCreate,
     OrderLineResponse,
     OrderPage,
@@ -238,14 +242,30 @@ async def product_image(product_id: ID, service: ShopServiceDependency):
     )
 
 
+@public.post("/orders/verify/request", status_code=202)
+async def request_checkout_code(payload: RecoveryRequest, auth: AuthServiceDependency):
+    await auth.request_code(payload.mobile, "shop-checkout")
+    return {"message": "Verification code sent."}
+
+
 @public.post("/orders", response_model=OrderReceipt, status_code=201)
 async def create_guest_order(
-    payload: OrderCreate,
+    payload: CheckoutOrder,
     service: ShopServiceDependency,
+    auth: AuthServiceDependency,
     idempotency_key: Annotated[UUID | None, Header(alias="Idempotency-Key")] = None,
 ):
-    row = await service.create_order(payload, str(idempotency_key) if idempotency_key else None)
-    return OrderReceipt(id=row.id, total=row.total, status=row.status)
+    mobile = normalize_iranian_mobile(payload.phone)
+    order = OrderCreate.model_validate(
+        {**payload.model_dump(exclude={"code"}), "phone": "0" + mobile.removeprefix("+98")}
+    )
+    key = str(idempotency_key) if idempotency_key else None
+    async with auth.transaction():
+        existing = await service.repository.order_by_key(key) if key else None
+        if existing or await auth.consume_code(mobile, "shop-checkout", payload.code):
+            row = await service.create_order(order, key)
+            return OrderReceipt(id=row.id, total=row.total, status=row.status)
+    raise AuthenticationError("The verification code is invalid or expired.")
 
 
 router.include_router(admin)
