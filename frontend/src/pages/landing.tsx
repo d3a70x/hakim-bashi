@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowLeft, ArrowUpLeft, CalendarDays, ChevronDown, ShoppingBag, Sprout, UserRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Brand } from '../components/layout'
+import { Brand, EnamadSeal } from '../components/layout'
 import { useIdentity } from '../components/session'
 import hero from '../assets/clinic-hero.webp'
 import './landing.css'
@@ -105,6 +105,7 @@ export function Landing() {
     <footer className="clinic-footer">
       <div className="clinic-wrap clinic-footer-inner">
         <a href="#landing-top" aria-label="حکیم‌باشی، بالای صفحه"><Brand/></a>
+        <EnamadSeal/>
       </div>
     </footer>
   </div>

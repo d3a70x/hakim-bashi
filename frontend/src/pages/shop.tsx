@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUpLeft, LayoutGrid, Leaf, Minus, Plus, ShoppingBag } from 'lucide-react'
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router-dom'
-import { Brand } from '../components/layout'
+import { Brand, EnamadSeal } from '../components/layout'
 import { Dialog, SearchBox } from '../components/ui'
 import { number, toman } from '../lib/format'
 import { apiPrefix } from '../lib/config'
@@ -160,7 +160,10 @@ export function ShopLayout() {
         <Outlet context={{ lines, count, total, changeQuantity, clearCart, categories: catalog.categories, products: catalog.products } satisfies Cart & { categories: Category[]; products: Product[] }}/>}
     </main>
     <footer className="clinic-footer">
-      <div className="clinic-wrap clinic-footer-inner"><Link to="/" aria-label="حکیم‌باشی، صفحهٔ اصلی"><Brand/></Link></div>
+      <div className="clinic-wrap clinic-footer-inner">
+        <Link to="/" aria-label="حکیم‌باشی، صفحهٔ اصلی"><Brand/></Link>
+        <EnamadSeal/>
+      </div>
     </footer>
   </div>
 }

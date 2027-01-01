@@ -8,8 +8,22 @@ import { Dialog } from './ui'
 
 const clinic = 'حکیم باشی'
 export function Brand({ compact = false }: { compact?: boolean }) {
-  return <div className="brand"><span className="brand-icon"><Leaf size={24}/></span>{!compact && <div><strong>حکیم باشی</strong></div>}</div>
+  return <div className="brand"><span className="brand-icon"><Leaf size={24}/></span>{!compact && <div><strong>{clinic}</strong></div>}</div>
 }
+
+const enamadCode = 'jDZcRWwy9H7d5oEvYgyOW9GwjVz90Zk9'
+const enamadQuery = `id=9622899&Code=${enamadCode}`
+
+export function EnamadSeal() {
+  return <a className="clinic-trust-seal" href={`https://trustseal.enamad.ir/?${enamadQuery}`}
+    referrerPolicy="origin" target="_blank" rel="noopener" aria-label="استعلام نماد اعتماد الکترونیکی (زبانهٔ جدید)">
+    <img src={`https://trustseal.enamad.ir/logo.aspx?${enamadQuery}`} alt="" width={72} height={72}
+      loading="lazy" referrerPolicy="origin" {...{ code: enamadCode }}
+      onError={(event) => { event.currentTarget.hidden = true }}/>
+    <span><strong>اینماد</strong><small>استعلام اعتبار</small></span>
+  </a>
+}
+
 const adminNav = [
   { title: 'داشبورد', to: '/admin/dashboard', icon: PanelTop },
   { title: 'مدیریت کاربران', to: '/admin/users', icon: Users, roles: ['SUPER_ADMIN', 'RECEPTIONIST'] },
